@@ -3,15 +3,15 @@ import { EventCard } from "./calendrier/EventCard";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null; // le layout gère déjà la redirection si non connecté
+
+  const { data: claimsData } = await supabase.auth.getClaims();
+  if (!claimsData) return null; // le layout gère déjà la redirection si non connecté
+  const userId = claimsData.claims.sub as string;
 
   const { data: me } = await supabase
     .from("profiles")
     .select("system_role")
-    .eq("id", user.id)
+    .eq("id", userId)
     .single();
   const canManage = me?.system_role === "admin" || me?.system_role === "dept_manager";
 
@@ -43,13 +43,13 @@ export default async function DashboardPage() {
     .select("user_id, start_date, end_date");
 
   const invited = (events ?? []).filter((e: any) =>
-    e.event_assignments.some((a: any) => a.user_id === user.id && a.status === "invited")
+    e.event_assignments.some((a: any) => a.user_id === userId && a.status === "invited")
   );
   const accepted = (events ?? []).filter((e: any) =>
-    e.event_assignments.some((a: any) => a.user_id === user.id && a.status === "accepted")
+    e.event_assignments.some((a: any) => a.user_id === userId && a.status === "accepted")
   );
   const openEvents = (events ?? []).filter(
-    (e: any) => !e.event_assignments.some((a: any) => a.user_id === user.id)
+    (e: any) => !e.event_assignments.some((a: any) => a.user_id === userId)
   );
 
   function renderList(list: any[], emptyText: string) {
@@ -60,7 +60,7 @@ export default async function DashboardPage() {
           <EventCard
             key={e.id}
             event={e}
-            currentUserId={user!.id}
+            currentUserId={userId}
             canManage={canManage}
             unavailability={unavailability ?? []}
             roles={departmentsMap.get(e.department_id)?.roles ?? []}

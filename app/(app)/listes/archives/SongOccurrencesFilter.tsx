@@ -107,21 +107,32 @@ export function SongOccurrencesFilter({
       </div>
 
       <div className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
-        {filtered.map((r, i) => (
-          <div key={i} className="flex items-center justify-between px-4 py-3">
-            <span className="text-sm">{r.songTitle}</span>
-            <div className="flex items-center gap-3">
-              <span className="text-[11px] bg-accent-soft text-accent rounded-full px-2 py-0.5">
-                {r.key}
-              </span>
-              <span className="text-xs text-gray-500">
-                {r.listName}
-                {r.eventDate ? ` · ${r.eventDate}` : ""}
-                {r.leadName ? ` · Lead : ${r.leadName}` : ""}
-              </span>
+        {filtered.map((r, i) => {
+          const meta = `${r.listName}${r.eventDate ? ` · ${r.eventDate}` : ""}${
+            r.leadName ? ` · Lead : ${r.leadName}` : ""
+          }`;
+          return (
+            <div key={i} className="px-4 py-3">
+              <div className="flex items-start md:items-center justify-between gap-3">
+                <span className="text-sm line-clamp-2 md:line-clamp-1 flex-1 min-w-0">
+                  {r.songTitle}
+                </span>
+                <span className="hidden md:inline-flex items-center gap-3 flex-shrink-0">
+                  <span className="text-[11px] bg-accent-soft text-accent rounded-full px-2 py-0.5">
+                    {r.key}
+                  </span>
+                  <span className="text-xs text-gray-500 whitespace-nowrap">{meta}</span>
+                </span>
+                <span className="md:hidden flex-shrink-0 w-6 h-6 rounded-md bg-accent-soft text-accent text-[11px] font-semibold flex items-center justify-center">
+                  {r.key}
+                </span>
+              </div>
+              <p className="md:hidden text-[11px] text-gray-400 mt-1.5 leading-snug">
+                {meta}
+              </p>
             </div>
-          </div>
-        ))}
+          );
+        })}
         {filtered.length === 0 && (
           <p className="text-sm text-gray-500 px-4 py-3">Aucun résultat pour ces critères.</p>
         )}

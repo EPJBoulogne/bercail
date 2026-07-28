@@ -16,13 +16,13 @@ type Song = {
 
 function SongRow({ song }: { song: Song }) {
   return (
-    <div className="flex items-center justify-between px-4 py-3">
-      <span className="text-sm">
-        {song.title}
+    <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm line-clamp-2">{song.title}</p>
         {song.song_key && (
-          <span className="text-gray-400 font-mono text-xs ml-2">— {song.song_key}</span>
+          <p className="text-xs text-gray-400 font-mono mt-0.5">{song.song_key}</p>
         )}
-      </span>
+      </div>
       <SongViewButton
         songId={song.id}
         title={song.title}
@@ -34,7 +34,13 @@ function SongRow({ song }: { song: Song }) {
   );
 }
 
-export function SongList({ songs }: { songs: Song[] }) {
+export function SongList({
+  songs,
+  actions,
+}: {
+  songs: Song[];
+  actions?: React.ReactNode;
+}) {
   const [search, setSearch] = useState("");
 
   const { titleMatches, lyricsMatches } = useMemo(() => {
@@ -55,23 +61,28 @@ export function SongList({ songs }: { songs: Song[] }) {
 
   return (
     <>
-      <div className="relative w-full max-w-sm mb-4">
+      <div className="relative w-full mb-3">
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">
+          ⌕
+        </span>
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Rechercher un chant, ou une phrase des paroles…"
-          className="w-full rounded-md border border-gray-300 px-3 py-2 pr-8 text-sm"
+          className="w-full rounded-md border border-gray-300 pl-9 pr-8 py-2.5 text-sm"
         />
         {search && (
           <button
             onClick={() => setSearch("")}
             aria-label="Effacer la recherche"
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
           >
             ✕
           </button>
         )}
       </div>
+
+      {actions && <div className="flex flex-wrap gap-2 mb-4">{actions}</div>}
 
       <div className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
         {titleMatches.map((s) => (

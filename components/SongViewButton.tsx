@@ -3,6 +3,7 @@
 import { useState, useTransition, useEffect, useRef } from "react";
 import { ChordProView } from "@/components/ChordProView";
 import { updateReferenceUrl } from "@/app/(app)/repertoire/actions";
+import { MusicIcon } from "@/components/NavIcons";
 
 function extractYoutubeId(url: string): string | null {
   const match = url.match(
@@ -218,9 +219,9 @@ export function SongViewButton({
         onClick={() => setOpen(true)}
         aria-label={"Ouvrir " + title}
         title={"Ouvrir " + title}
-        className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 text-sm flex-shrink-0"
+        className="w-8 h-8 flex items-center justify-center rounded-md bg-accent-soft text-accent flex-shrink-0"
       >
-        ♪
+        <MusicIcon />
       </button>
       {open && (
         <div

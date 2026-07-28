@@ -26,7 +26,7 @@ export function SyncButton() {
   }
 
   return (
-    <div className="mb-4">
+    <div>
       <button
         onClick={handleClick}
         disabled={pending}

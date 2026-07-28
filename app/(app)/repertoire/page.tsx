@@ -22,17 +22,20 @@ export default async function RepertoirePage() {
 
   return (
     <div className="p-6 md:p-8">
-      <div className="flex items-start justify-between mb-6 flex-wrap gap-3">
-        <div>
-          <h1 className="font-display text-xl font-semibold mb-1">Répertoire</h1>
-          <p className="text-sm text-gray-500">Réservé aux membres du département Louange.</p>
-        </div>
-        <CreateSongModal />
+      <div className="mb-4">
+        <h1 className="font-display text-xl font-semibold mb-1">Répertoire</h1>
+        <p className="text-sm text-gray-500">Réservé aux membres du département Louange.</p>
       </div>
 
-      {canSync && <SyncButton />}
-
-      <SongList songs={songs ?? []} />
+      <SongList
+        songs={songs ?? []}
+        actions={
+          <>
+            <CreateSongModal />
+            {canSync && <SyncButton />}
+          </>
+        }
+      />
     </div>
   );
 }
