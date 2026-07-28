@@ -5,36 +5,39 @@ import { CreateSetlistWizard } from "@/components/CreateSetlistWizard";
 
 export default async function ListesPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
 
-  const { data: allSetlists } = await supabase
-    .from("setlists")
-    .select("id, name, events(title, date), profiles!setlists_lead_id_fkey(name), setlist_items(count)")
-    .order("created_at", { ascending: false });
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) redirect("/login");
 
   const today = new Date().toISOString().slice(0, 10);
+
+  const [
+    { data: allSetlists },
+    { data: songs },
+    { data: events },
+    { data: worshipDepts },
+  ] = await Promise.all([
+    supabase
+      .from("setlists")
+      .select(
+        "id, name, events(title, date), profiles!setlists_lead_id_fkey(name), setlist_items(count)"
+      )
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("songs")
+      .select("id, title, song_key, lyrics, chords, reference_url, portail_ref")
+      .order("title"),
+    supabase
+      .from("events")
+      .select("id, title, date")
+      .gte("date", today)
+      .order("date"),
+    supabase.from("departments").select("id").eq("is_worship", true),
+  ]);
+
   const setlists = (allSetlists ?? []).filter((s: any) => !s.events || s.events.date >= today);
 
-  const { data: songs } = await supabase
-    .from("songs")
-    .select("id, title, song_key, lyrics, chords, reference_url, portail_ref")
-    .order("title");
-    
-  const { data: events } = await supabase
-    .from("events")
-    .select("id, title, date")
-    .gte("date", new Date().toISOString().slice(0, 10))
-    .order("date");
-
-  const { data: worshipDepts } = await supabase
-    .from("departments")
-    .select("id")
-    .eq("is_worship", true);
   const worshipDeptIds = (worshipDepts ?? []).map((d) => d.id);
-
   const { data: memberRows } = await supabase
     .from("department_members")
     .select("profiles(id, name)")
@@ -51,7 +54,7 @@ export default async function ListesPage() {
         <div className="flex gap-2">
           <Link
             href="/listes/archives"
-            className="text-sm border border-gray-300 rounded-md px-4 py-2 h-fit"
+            className="text-sm border border-gray-300 rounded-md px-4 py-2 h-fit active:bg-gray-100 transition-colors duration-100"
           >
             Voir les archives ›
           </Link>

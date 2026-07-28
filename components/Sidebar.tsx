@@ -2,16 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  HomeIcon,
+  CalendarIcon,
+  AvailabilityIcon,
+  MusicIcon,
+  ListIcon,
+} from "./NavIcons";
 
 const baseNav = [
-  { href: "/", label: "Tableau de bord" },
-  { href: "/calendrier", label: "Calendrier" },
-  { href: "/disponibilite", label: "Disponibilité" },
+  { href: "/", label: "Accueil", Icon: HomeIcon },
+  { href: "/calendrier", label: "Calendrier", Icon: CalendarIcon },
+  { href: "/disponibilite", label: "Disponibilité", Icon: AvailabilityIcon },
 ];
 
 const worshipNav = [
-  { href: "/repertoire", label: "Répertoire" },
-  { href: "/listes", label: "Listes" },
+  { href: "/repertoire", label: "Répertoire", Icon: MusicIcon },
+  { href: "/listes", label: "Listes", Icon: ListIcon },
 ];
 
 export function Sidebar({ isWorshipMember }: { isWorshipMember: boolean }) {
@@ -23,20 +30,21 @@ export function Sidebar({ isWorshipMember }: { isWorshipMember: boolean }) {
       <div className="px-5 pb-5 mb-3 border-b border-white/10 font-display text-lg font-semibold">
         Bercail<span className="text-accent">.</span>
       </div>
-      {items.map((item) => {
-        const active =
-          item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+      {items.map(({ href, label, Icon }) => {
+        const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
         return (
           <Link
-            key={item.href}
-            href={item.href}
-            className={`px-5 py-2.5 text-sm border-l-[3px] ${
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={`flex items-center gap-3 px-5 py-3 text-sm border-l-[3px] transition-colors duration-100 active:bg-white/15 ${
               active
                 ? "border-accent bg-white/5 text-white"
                 : "border-transparent text-white/60 hover:text-white hover:bg-white/5"
             }`}
           >
-            {item.label}
+            <Icon className={active ? "text-accent" : ""} />
+            <span>{label}</span>
           </Link>
         );
       })}

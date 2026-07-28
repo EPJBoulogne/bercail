@@ -6,10 +6,10 @@ import { createClient } from "@/lib/supabase/server";
 
 export async function createSetlist(formData: FormData) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Non connecté.");
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) throw new Error("Non connecté.");
+  const userId = claimsData.claims.sub as string;
 
   const name = formData.get("name") as string;
   const eventId = (formData.get("eventId") as string) || null;
@@ -22,7 +22,7 @@ export async function createSetlist(formData: FormData) {
 
   const { data: setlist, error } = await supabase
     .from("setlists")
-    .insert({ name, event_id: eventId, lead_id: leadId, created_by: user.id })
+    .insert({ name, event_id: eventId, lead_id: leadId, created_by: userId })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
@@ -49,10 +49,6 @@ export async function createSetlist(formData: FormData) {
 export async function reorderSetlistItems(setlistId: string, orderedItemIds: string[]) {
   const supabase = await createClient();
 
-  // Décalage large mais fixe (100000) plutôt que -1, -2, -3… : garantit
-  // que ces positions temporaires ne collisionnent jamais avec de vraies
-  // positions (jamais aussi grandes pour une liste de chants), tout en
-  // restant largement dans les limites d'un entier Postgres.
   const tempResults = await Promise.all(
     orderedItemIds.map((id, i) =>
       supabase.from("setlist_items").update({ position: -(100000 + i) }).eq("id", id)

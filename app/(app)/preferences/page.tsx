@@ -11,21 +11,22 @@ export default async function PreferencesPage({
   searchParams: { tab?: string };
 }) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) redirect("/login");
+  const userId = claimsData.claims.sub as string;
+  const userEmail = claimsData.claims.email as string;
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("name, phone, reminders_enabled, default_department_id")
-    .eq("id", user.id)
+    .eq("id", userId)
     .single();
 
   const { data: memberships } = await supabase
     .from("department_members")
     .select("departments(id, name)")
-    .eq("user_id", user.id);
+    .eq("user_id", userId);
   const myDepartments = (memberships ?? [])
     .map((m: any) => m.departments)
     .filter(Boolean);
@@ -74,7 +75,7 @@ export default async function PreferencesPage({
       {tab === "account" && (
         <AccountSection
           name={profile?.name ?? ""}
-          email={user.email ?? ""}
+          email={userEmail ?? ""}
           phone={profile?.phone ?? null}
         />
       )}
@@ -85,7 +86,7 @@ export default async function PreferencesPage({
           departments={myDepartments}
         />
       )}
-      {tab === "security" && <SecuritySection email={user.email ?? ""} />}
+      {tab === "security" && <SecuritySection email={userEmail ?? ""} />}
     </div>
   );
 }

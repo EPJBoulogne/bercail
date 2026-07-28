@@ -2,16 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  HomeIcon,
+  CalendarIcon,
+  AvailabilityIcon,
+  MusicIcon,
+  ListIcon,
+} from "./NavIcons";
 
 const baseNav = [
-  { href: "/", label: "Accueil" },
-  { href: "/calendrier", label: "Calendrier" },
-  { href: "/disponibilite", label: "Dispo" },
+  { href: "/", label: "Accueil", Icon: HomeIcon },
+  { href: "/calendrier", label: "Calendrier", Icon: CalendarIcon },
+  { href: "/disponibilite", label: "Dispo", Icon: AvailabilityIcon },
 ];
 
 const worshipNav = [
-  { href: "/repertoire", label: "Répertoire" },
-  { href: "/listes", label: "Listes" },
+  { href: "/repertoire", label: "Répertoire", Icon: MusicIcon },
+  { href: "/listes", label: "Listes", Icon: ListIcon },
 ];
 
 export function MobileNav({ isWorshipMember }: { isWorshipMember: boolean }) {
@@ -19,22 +26,39 @@ export function MobileNav({ isWorshipMember }: { isWorshipMember: boolean }) {
   const items = isWorshipMember ? [...baseNav, ...worshipNav] : baseNav;
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-ink flex justify-center overflow-x-auto z-40 border-t border-white/10">
-      {items.map((item) => {
-        const active =
-          item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={`px-4 py-2.5 text-[10.5px] border-t-[3px] whitespace-nowrap ${
-              active ? "border-accent text-white" : "border-transparent text-white/60"
-            }`}
-          >
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <div className="md:hidden fixed inset-x-0 bottom-0 z-40">
+      <div className="h-[2px] bg-gradient-to-r from-accent to-gold" />
+      <nav
+        className="bg-white flex"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        {items.map(({ href, label, Icon }) => {
+          const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-2 transition-colors duration-100 active:bg-gray-100"
+            >
+              <span
+                className={`inline-flex items-center justify-center rounded-lg px-3 py-1 transition-colors duration-100 ${
+                  active ? "bg-accent-soft text-accent" : "text-gray-400"
+                }`}
+              >
+                <Icon />
+              </span>
+              <span
+                className={`text-[10.5px] leading-none truncate max-w-full px-0.5 mt-0.5 ${
+                  active ? "text-accent font-medium" : "text-gray-400"
+                }`}
+              >
+                {label}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
   );
 }

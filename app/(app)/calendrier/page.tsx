@@ -18,14 +18,13 @@ export default async function CalendrierPage({
   const year = parseInt(searchParams.year ?? String(today.getFullYear()), 10);
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const userId = claimsData?.claims.sub as string;
 
   const { data: me } = await supabase
     .from("profiles")
     .select("system_role")
-    .eq("id", user!.id)
+    .eq("id", userId)
     .single();
   const canManage = me?.system_role === "admin" || me?.system_role === "dept_manager";
 
@@ -127,7 +126,7 @@ export default async function CalendrierPage({
             <EventCard
               key={e.id}
               event={e}
-              currentUserId={user!.id}
+              currentUserId={userId}
               canManage={canManage}
               unavailability={unavailability ?? []}
               roles={

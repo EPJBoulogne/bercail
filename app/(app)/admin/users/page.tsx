@@ -12,15 +12,15 @@ const roleLabel: Record<string, string> = {
 
 export default async function AdminUsersPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) redirect("/login");
+  const userId = claimsData.claims.sub as string;
 
   const { data: me } = await supabase
     .from("profiles")
     .select("system_role")
-    .eq("id", user.id)
+    .eq("id", userId)
     .single();
   if (me?.system_role !== "admin") redirect("/");
 

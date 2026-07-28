@@ -2,17 +2,17 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { addUnavailability, deleteUnavailability } from "./actions";
 
-
 export default async function DisponibilitePage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) redirect("/login");
+  const userId = claimsData.claims.sub as string;
+
   const { data: mine } = await supabase
     .from("unavailability")
     .select("id, start_date, end_date")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .order("start_date");
   const { data: team } = await supabase
     .from("unavailability")

@@ -11,10 +11,9 @@ export default async function SetlistDetailPage({
 }) {
   const { id } = params;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) redirect("/login");
 
   const { data: setlist } = await supabase
     .from("setlists")

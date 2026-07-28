@@ -17,10 +17,9 @@ export default async function ArchivesPage({
   };
 }) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) redirect("/login");
 
   const tab = searchParams.tab === "songs" ? "songs" : "lists";
 
@@ -34,7 +33,6 @@ export default async function ArchivesPage({
   const today = new Date().toISOString().slice(0, 10);
   const archived = (allSetlists ?? []).filter((s: any) => s.events && s.events.date < today);
 
-  // ---- Onglet "Par liste" ----
   const dateFrom = searchParams.dateFrom ?? "";
   const dateTo = searchParams.dateTo ?? "";
   const leadFilter = searchParams.lead ?? "";
@@ -54,7 +52,6 @@ export default async function ArchivesPage({
     return true;
   });
 
-  // ---- Onglet "Par chant" ----
   const songRows = archived.flatMap((s: any) =>
     (s.setlist_items ?? []).map((item: any) => ({
       songTitle: item.songs?.title ?? "",

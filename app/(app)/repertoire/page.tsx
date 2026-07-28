@@ -6,22 +6,19 @@ import { SongList } from "./SongList";
 
 export default async function RepertoirePage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
 
-  const { data: me } = await supabase
-    .from("profiles")
-    .select("system_role")
-    .eq("id", user.id)
-    .single();
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) redirect("/login");
+  const userId = claimsData.claims.sub as string;
+
+  const [{ data: me }, { data: songs }] = await Promise.all([
+    supabase.from("profiles").select("system_role").eq("id", userId).single(),
+    supabase
+      .from("songs")
+      .select("id, title, song_key, chords, lyrics, reference_url, portail_ref")
+      .order("title"),
+  ]);
   const canSync = me?.system_role === "admin";
-
-  const { data: songs } = await supabase
-    .from("songs")
-    .select("id, title, song_key, chords, lyrics, reference_url, portail_ref")
-    .order("title");
 
   return (
     <div className="p-6 md:p-8">
