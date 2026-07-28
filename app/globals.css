@@ -5,7 +5,21 @@
 @tailwind utilities;
 
 body {
-  @apply bg-paper text-ink font-sans;
+  @apply text-ink font-sans;
+  background-color: #FBF6EE;
+  position: relative;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 160px;
+  background: radial-gradient(ellipse 120% 100% at 50% 0%, rgba(243, 198, 119, 0.35) 0%, rgba(243, 198, 119, 0) 100%);
+  pointer-events: none;
+  z-index: 0;
 }
 
 /* Champs de formulaire : gris neutre au repos (pas de surcharge visuelle),

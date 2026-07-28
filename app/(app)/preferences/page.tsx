@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AccountSection } from "./AccountSection";
 import { PreferencesForm } from "./PreferencesForm";
+import { SecuritySection } from "./SecuritySection";
 
 export default async function PreferencesPage({
   searchParams,
@@ -29,7 +30,12 @@ export default async function PreferencesPage({
     .map((m: any) => m.departments)
     .filter(Boolean);
 
-  const tab = searchParams.tab === "preferences" ? "preferences" : "account";
+  const tab =
+    searchParams.tab === "preferences"
+      ? "preferences"
+      : searchParams.tab === "security"
+      ? "security"
+      : "account";
 
   return (
     <div className="p-6 md:p-8">
@@ -55,6 +61,14 @@ export default async function PreferencesPage({
         >
           Préférences
         </Link>
+        <Link
+          href="/preferences?tab=security"
+          className={`text-sm rounded-md px-3 py-1.5 ${
+            tab === "security" ? "bg-accent text-white" : "border border-gray-300"
+          }`}
+        >
+          Sécurité
+        </Link>
       </div>
 
       {tab === "account" && (
@@ -71,6 +85,7 @@ export default async function PreferencesPage({
           departments={myDepartments}
         />
       )}
+      {tab === "security" && <SecuritySection email={user.email ?? ""} />}
     </div>
   );
 }
