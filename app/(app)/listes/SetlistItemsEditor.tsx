@@ -12,7 +12,7 @@ const SWIPE_DISMISS_THRESHOLD = 80;
 type Item = {
   id: string;
   song_key: string;
-  songs: { id: string; title: string; chords: string | null; reference_url: string | null; portail_ref: number | null } | null;
+  songs: { id: string; title: string; chords: string | null; reference_url: string | null; portail_ref: number | null; nashville_root: string | null } | null;
 };
 
 type AllSong = {
@@ -23,6 +23,7 @@ type AllSong = {
   chords: string | null;
   reference_url: string | null;
   portail_ref: number | null;
+  nashville_root: string | null;
 };
 
 export function SetlistItemsEditor({
@@ -92,9 +93,6 @@ export function SetlistItemsEditor({
     setPendingDelete(null);
   }
 
-  // Balayer le toast le masque, mais ne touche pas au minuteur de
-  // suppression déjà lancé : "je ne veux plus voir ce message", pas
-  // "annule le message mais garde le chant".
   function dismissToast() {
     setPendingDelete(null);
   }
@@ -131,6 +129,7 @@ export function SetlistItemsEditor({
               chords: song.chords,
               reference_url: song.reference_url,
               portail_ref: song.portail_ref,
+              nashville_root: song.nashville_root,
             }
           : null,
       };
@@ -175,6 +174,7 @@ export function SetlistItemsEditor({
                 chords={item.songs.chords}
                 referenceUrl={item.songs.reference_url}
                 portailRef={item.songs.portail_ref}
+                nashvilleRoot={item.songs.nashville_root}
               />
             )}
             <button

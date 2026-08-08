@@ -15,7 +15,7 @@ export default async function RepertoirePage() {
     supabase.from("profiles").select("system_role").eq("id", userId).single(),
     supabase
       .from("songs")
-      .select("id, title, song_key, chords, lyrics, reference_url, portail_ref")
+      .select("id, title, song_key, chords, lyrics, reference_url, portail_ref, nashville_root")
       .order("title"),
   ]);
   const canSync = me?.system_role === "admin";

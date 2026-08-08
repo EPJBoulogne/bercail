@@ -25,7 +25,7 @@ export default async function ListesPage() {
       .order("created_at", { ascending: false }),
     supabase
       .from("songs")
-      .select("id, title, song_key, lyrics, chords, reference_url, portail_ref")
+      .select("id, title, song_key, lyrics, chords, reference_url, portail_ref, nashville_root")
       .order("title"),
     supabase
       .from("events")

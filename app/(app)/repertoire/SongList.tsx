@@ -12,6 +12,7 @@ type Song = {
   lyrics: string | null;
   reference_url: string | null;
   portail_ref: number | null;
+  nashville_root: string | null;
 };
 
 function SongRow({ song }: { song: Song }) {
@@ -29,6 +30,7 @@ function SongRow({ song }: { song: Song }) {
         chords={song.chords}
         referenceUrl={song.reference_url}
         portailRef={song.portail_ref}
+        nashvilleRoot={song.nashville_root}
       />
     </div>
   );

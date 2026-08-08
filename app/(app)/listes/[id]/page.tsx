@@ -26,13 +26,13 @@ export default async function SetlistDetailPage({
 
   const { data: items } = await supabase
     .from("setlist_items")
-    .select("id, song_key, songs(id, title, lyrics, chords, reference_url, portail_ref)")
+    .select("id, song_key, songs(id, title, lyrics, chords, reference_url, portail_ref, nashville_root)")
     .eq("setlist_id", id)
     .order("position");
 
   const { data: allSongs } = await supabase
     .from("songs")
-    .select("id, title, song_key, lyrics, chords, reference_url, portail_ref")
+    .select("id, title, song_key, lyrics, chords, reference_url, portail_ref, nashville_root")
     .order("title");
 
   const event = (setlist as any).events;

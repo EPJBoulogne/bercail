@@ -1,9 +1,22 @@
 import { parseChordProLine } from "@/lib/chordpro";
+import { transformChordProToNashville } from "@/lib/nashville";
 
-export function ChordProView({ text }: { text: string }) {
+export function ChordProView({
+  text,
+  mode = "chords",
+  keyRoot,
+}: {
+  text: string;
+  mode?: "chords" | "nashville";
+  keyRoot?: string;
+}) {
+  const displayText = mode === "nashville" && keyRoot
+    ? transformChordProToNashville(text, keyRoot)
+    : text;
+
   return (
     <div className="font-mono text-xs leading-tight">
-      {text.split("\n").map((line, i) => {
+      {displayText.split("\n").map((line, i) => {
         const sectionLabel = line.match(/^\{([^}]+)\}$/);
         if (sectionLabel) {
           return (

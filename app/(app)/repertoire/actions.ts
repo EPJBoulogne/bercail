@@ -41,6 +41,18 @@ export async function updateReferenceUrl(formData: FormData) {
   revalidatePath("/repertoire");
 }
 
+export async function updateNashvilleRoot(formData: FormData) {
+  const supabase = await createClient();
+  const songId = formData.get("songId") as string;
+  const nashvilleRoot = (formData.get("nashvilleRoot") as string) || null;
+  const { error } = await supabase
+    .from("songs")
+    .update({ nashville_root: nashvilleRoot })
+    .eq("id", songId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/repertoire");
+}
+
 type PortailSong = {
   ref: string | number;
   name: string;
