@@ -115,3 +115,18 @@ export async function syncFromPortail() {
   revalidatePath("/repertoire");
   return { imported: toInsert.length, skipped: data.songs.length - toInsert.length };
 }
+
+export async function updateNashvilleDisplayMode(formData: FormData) {
+  const supabase = await createClient();
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) throw new Error("Non connecté.");
+  const userId = claimsData.claims.sub as string;
+
+  const mode = formData.get("mode") as string;
+  const { error } = await supabase
+    .from("profiles")
+    .update({ nashville_display_mode: mode })
+    .eq("id", userId);
+  if (error) throw new Error(error.message);
+}

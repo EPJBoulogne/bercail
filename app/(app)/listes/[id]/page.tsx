@@ -14,26 +14,27 @@ export default async function SetlistDetailPage({
 
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   if (claimsError || !claimsData) redirect("/login");
+  const userId = claimsData.claims.sub as string;
 
-  const { data: setlist } = await supabase
-    .from("setlists")
-    .select(
-      "id, name, events(title, date), profiles!setlists_lead_id_fkey(name)"
-    )
-    .eq("id", id)
-    .single();
+  const [{ data: setlist }, { data: items }, { data: allSongs }, { data: me }] = await Promise.all([
+    supabase
+      .from("setlists")
+      .select("id, name, events(title, date), profiles!setlists_lead_id_fkey(name)")
+      .eq("id", id)
+      .single(),
+    supabase
+      .from("setlist_items")
+      .select("id, song_key, songs(id, title, lyrics, chords, reference_url, portail_ref, nashville_root)")
+      .eq("setlist_id", id)
+      .order("position"),
+    supabase
+      .from("songs")
+      .select("id, title, song_key, lyrics, chords, reference_url, portail_ref, nashville_root")
+      .order("title"),
+    supabase.from("profiles").select("nashville_display_mode").eq("id", userId).single(),
+  ]);
+
   if (!setlist) notFound();
-
-  const { data: items } = await supabase
-    .from("setlist_items")
-    .select("id, song_key, songs(id, title, lyrics, chords, reference_url, portail_ref, nashville_root)")
-    .eq("setlist_id", id)
-    .order("position");
-
-  const { data: allSongs } = await supabase
-    .from("songs")
-    .select("id, title, song_key, lyrics, chords, reference_url, portail_ref, nashville_root")
-    .order("title");
 
   const event = (setlist as any).events;
   const lead = (setlist as any).profiles;
@@ -63,6 +64,7 @@ export default async function SetlistDetailPage({
         setlistId={setlist.id}
         initialItems={(items ?? []) as any}
         allSongs={allSongs ?? []}
+        preferredMode={(me?.nashville_display_mode as "chords" | "nashville") ?? "chords"}
       />
 
       <div className="mt-6">

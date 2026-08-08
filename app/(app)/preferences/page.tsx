@@ -19,7 +19,7 @@ export default async function PreferencesPage({
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("name, phone, reminders_enabled, default_department_id")
+    .select("name, phone, reminders_enabled, default_department_id, nashville_display_mode")
     .eq("id", userId)
     .single();
 
@@ -84,6 +84,7 @@ export default async function PreferencesPage({
           remindersEnabled={profile?.reminders_enabled ?? true}
           defaultDepartmentId={profile?.default_department_id ?? null}
           departments={myDepartments}
+          nashvilleDisplayMode={(profile?.nashville_display_mode as "chords" | "nashville") ?? "chords"}
         />
       )}
       {tab === "security" && <SecuritySection email={userEmail ?? ""} />}

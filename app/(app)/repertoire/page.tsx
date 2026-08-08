@@ -12,7 +12,7 @@ export default async function RepertoirePage() {
   const userId = claimsData.claims.sub as string;
 
   const [{ data: me }, { data: songs }] = await Promise.all([
-    supabase.from("profiles").select("system_role").eq("id", userId).single(),
+    supabase.from("profiles").select("system_role, nashville_display_mode").eq("id", userId).single(),
     supabase
       .from("songs")
       .select("id, title, song_key, chords, lyrics, reference_url, portail_ref, nashville_root")
@@ -29,6 +29,7 @@ export default async function RepertoirePage() {
 
       <SongList
         songs={songs ?? []}
+        preferredMode={(me?.nashville_display_mode as "chords" | "nashville") ?? "chords"}
         actions={
           <>
             <CreateSongModal />

@@ -15,7 +15,7 @@ type Song = {
   nashville_root: string | null;
 };
 
-function SongRow({ song }: { song: Song }) {
+function SongRow({ song, preferredMode }: { song: Song; preferredMode: "chords" | "nashville" }) {
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
@@ -31,6 +31,7 @@ function SongRow({ song }: { song: Song }) {
         referenceUrl={song.reference_url}
         portailRef={song.portail_ref}
         nashvilleRoot={song.nashville_root}
+        preferredMode={preferredMode}
       />
     </div>
   );
@@ -39,9 +40,11 @@ function SongRow({ song }: { song: Song }) {
 export function SongList({
   songs,
   actions,
+  preferredMode = "chords",
 }: {
   songs: Song[];
   actions?: React.ReactNode;
+  preferredMode?: "chords" | "nashville";
 }) {
   const [search, setSearch] = useState("");
 
@@ -88,7 +91,7 @@ export function SongList({
 
       <div className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
         {titleMatches.map((s) => (
-          <SongRow key={s.id} song={s} />
+          <SongRow key={s.id} song={s} preferredMode={preferredMode} />
         ))}
         {titleMatches.length === 0 && lyricsMatches.length === 0 && (
           <p className="text-sm text-gray-500 px-4 py-3">Aucun chant trouvé.</p>
@@ -102,7 +105,7 @@ export function SongList({
           </p>
           <div className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
             {lyricsMatches.map((s) => (
-              <SongRow key={s.id} song={s} />
+              <SongRow key={s.id} song={s} preferredMode={preferredMode} />
             ))}
           </div>
         </div>

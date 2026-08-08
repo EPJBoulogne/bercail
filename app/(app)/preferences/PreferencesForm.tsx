@@ -9,10 +9,12 @@ export function PreferencesForm({
   remindersEnabled,
   defaultDepartmentId,
   departments,
+  nashvilleDisplayMode,
 }: {
   remindersEnabled: boolean;
   defaultDepartmentId: string | null;
   departments: Department[];
+  nashvilleDisplayMode: "chords" | "nashville";
 }) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
@@ -67,6 +69,35 @@ export function PreferencesForm({
             Rejoignez un département pour activer ce réglage.
           </p>
         )}
+      </div>
+
+      <div>
+        <label className="block text-xs uppercase text-gray-500 mb-1">
+          Affichage des accords
+        </label>
+        <div className="flex gap-3 text-sm">
+          <label className="flex items-center gap-1.5">
+            <input
+              type="radio"
+              name="nashvilleDisplayMode"
+              value="chords"
+              defaultChecked={nashvilleDisplayMode === "chords"}
+            />
+            Accords (C, Dm, G…)
+          </label>
+          <label className="flex items-center gap-1.5">
+            <input
+              type="radio"
+              name="nashvilleDisplayMode"
+              value="nashville"
+              defaultChecked={nashvilleDisplayMode === "nashville"}
+            />
+            Nashville (1, 6m, 5…)
+          </label>
+        </div>
+        <p className="text-[11px] text-gray-400 mt-1">
+          Mode d'ouverture par défaut des fiches de chant.
+        </p>
       </div>
 
       {message && <p className="text-sm text-success">{message}</p>}

@@ -43,11 +43,14 @@ export async function updatePreferences(formData: FormData) {
 
   const remindersEnabled = formData.get("remindersEnabled") === "on";
   const defaultDepartmentId = (formData.get("defaultDepartmentId") as string) || null;
+  const nashvilleDisplayMode = (formData.get("nashvilleDisplayMode") as string) || "chords";
+
   const { error } = await supabase
     .from("profiles")
     .update({
       reminders_enabled: remindersEnabled,
       default_department_id: defaultDepartmentId,
+      nashville_display_mode: nashvilleDisplayMode,
     })
     .eq("id", userId);
   if (error) throw new Error(error.message);

@@ -2,8 +2,8 @@
 
 import { useState, useTransition, useEffect, useRef } from "react";
 import { ChordProView } from "@/components/ChordProView";
-import { updateReferenceUrl, updateNashvilleRoot } from "@/app/(app)/repertoire/actions";
-import { MusicIcon } from "@/components/NavIcons";
+import { updateReferenceUrl, updateNashvilleRoot, updateNashvilleDisplayMode } from "@/app/(app)/repertoire/actions";
+import { MusicIcon, PlayIcon, PauseIcon } from "@/components/NavIcons";
 import { resolveKey, extractOrderedChords } from "@/lib/nashville";
 
 function extractYoutubeId(url: string): string | null {
@@ -39,6 +39,7 @@ export function SongViewButton({
   referenceUrl,
   portailRef,
   nashvilleRoot,
+  preferredMode,
 }: {
   songId: string;
   title: string;
@@ -46,6 +47,7 @@ export function SongViewButton({
   referenceUrl: string | null;
   portailRef?: number | null;
   nashvilleRoot?: string | null;
+  preferredMode?: "chords" | "nashville";
 }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -55,7 +57,7 @@ export function SongViewButton({
   const [pending, startTransition] = useTransition();
   const [isPlaying, setIsPlaying] = useState(false);
 
-  const [displayMode, setDisplayMode] = useState<"chords" | "nashville">("chords");
+  const [displayMode, setDisplayMode] = useState<"chords" | "nashville">(preferredMode ?? "chords");
   const [editingKey, setEditingKey] = useState(false);
   const [savedRoot, setSavedRoot] = useState(nashvilleRoot ?? null);
 
@@ -94,10 +96,10 @@ export function SongViewButton({
     };
   }, [open, videoId]);
 
-const orderedChords = chords ? extractOrderedChords(chords) : [];
-const detectedKey = orderedChords.length > 0 ? resolveKey(orderedChords) : null;
-const effectiveKey = savedRoot ?? detectedKey?.key ?? null;
-const hasNashvilleData = orderedChords.length > 0;
+  const orderedChords = chords ? extractOrderedChords(chords) : [];
+  const detectedKey = orderedChords.length > 0 ? resolveKey(orderedChords) : null;
+  const effectiveKey = savedRoot ?? detectedKey?.key ?? null;
+  const hasNashvilleData = orderedChords.length > 0;
 
   if (!chords) return null;
 
@@ -129,6 +131,15 @@ const hasNashvilleData = orderedChords.length > 0;
     formData.set("nashvilleRoot", newKey);
     startTransition(async () => {
       await updateNashvilleRoot(formData);
+    });
+  }
+
+  function handleModeChange(mode: "chords" | "nashville") {
+    setDisplayMode(mode);
+    const formData = new FormData();
+    formData.set("mode", mode);
+    startTransition(async () => {
+      await updateNashvilleDisplayMode(formData);
     });
   }
 
@@ -196,9 +207,12 @@ const hasNashvilleData = orderedChords.length > 0;
         <div className="flex items-center gap-2">
           <button
             onClick={togglePlay}
-            className="w-9 h-9 rounded-md bg-black text-white text-xs flex items-center justify-center flex-shrink-0"
+            aria-label={isPlaying ? "Mettre en pause" : "Lire"}
+            className="w-9 h-9 rounded-md bg-black text-white flex items-center justify-center flex-shrink-0"
           >
-            {isPlaying ? "Pause" : "▶"}
+            <span className="w-4 h-4">
+              {isPlaying ? <PauseIcon /> : <PlayIcon />}
+            </span>
           </button>
           <div className="min-w-0 flex-1">
             <p className="text-[11px] text-gray-500 m-0">Vidéo de référence</p>
@@ -277,59 +291,59 @@ const hasNashvilleData = orderedChords.length > 0;
               </div>
               <div className="bg-gray-50 mx-5 my-4 rounded-md p-3 overflow-x-auto">
                 {hasNashvilleData && (
-                <>
-                  {displayMode === "nashville" && !savedRoot && detectedKey && !detectedKey.confident && (
-                    <p className="text-[11px] text-warning mb-2">
-                      ⚠ Tonalité incertaine — vérifiez et corrigez si besoin
-                      {detectedKey.alternatives.length > 0 && ` (aussi possible : ${detectedKey.alternatives.join(", ")})`}
-                    </p>
-                  )}
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="text-[11px] text-accent flex items-center gap-1">
-                      {displayMode === "nashville" && effectiveKey && (
-                        <>
-                          {editingKey ? (
-                            <select
-                              autoFocus
-                              defaultValue={effectiveKey}
-                              onChange={(e) => handleKeyCorrection(e.target.value)}
-                              onBlur={() => setEditingKey(false)}
-                              className="text-[11px] border border-gray-300 rounded px-1 py-0.5"
-                            >
-                              {["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"].map((k) => (
-                                <option key={k} value={k}>{k} majeur</option>
-                              ))}
-                            </select>
-                          ) : (
-                            <>
-                              <span>{effectiveKey} majeur</span>
-                              <button onClick={() => setEditingKey(true)} className="underline">✎</button>
-                            </>
-                          )}
-                        </>
-                      )}
+                  <>
+                    {displayMode === "nashville" && !savedRoot && detectedKey && !detectedKey.confident && (
+                      <p className="text-[11px] text-warning mb-2">
+                        ⚠ Tonalité incertaine — vérifiez et corrigez si besoin
+                        {detectedKey.alternatives.length > 0 && ` (aussi possible : ${detectedKey.alternatives.join(", ")})`}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="text-[11px] text-accent flex items-center gap-1">
+                        {displayMode === "nashville" && effectiveKey && (
+                          <>
+                            {editingKey ? (
+                              <select
+                                autoFocus
+                                defaultValue={effectiveKey}
+                                onChange={(e) => handleKeyCorrection(e.target.value)}
+                                onBlur={() => setEditingKey(false)}
+                                className="text-[11px] border border-gray-300 rounded px-1 py-0.5"
+                              >
+                                {["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"].map((k) => (
+                                  <option key={k} value={k}>{k} majeur</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <>
+                                <span>{effectiveKey} majeur</span>
+                                <button onClick={() => setEditingKey(true)} className="underline">✎</button>
+                              </>
+                            )}
+                          </>
+                        )}
+                      </div>
+                      <span className="inline-flex border border-gray-300 rounded-md overflow-hidden text-[11px]">
+                        <button
+                          onClick={() => handleModeChange("chords")}
+                          className={`px-2.5 py-1 ${displayMode === "chords" ? "bg-accent text-white" : "text-gray-600"}`}
+                        >
+                          Accords
+                        </button>
+                        <button
+                          onClick={() => handleModeChange("nashville")}
+                          className={`px-2.5 py-1 ${displayMode === "nashville" ? "bg-accent text-white" : "text-gray-600"}`}
+                        >
+                          Nashville
+                        </button>
+                      </span>
                     </div>
-                    <span className="inline-flex border border-gray-300 rounded-md overflow-hidden text-[11px]">
-                      <button
-                        onClick={() => setDisplayMode("chords")}
-                        className={`px-2.5 py-1 ${displayMode === "chords" ? "bg-accent text-white" : "text-gray-600"}`}
-                      >
-                        Accords
-                      </button>
-                      <button
-                        onClick={() => setDisplayMode("nashville")}
-                        className={`px-2.5 py-1 ${displayMode === "nashville" ? "bg-accent text-white" : "text-gray-600"}`}
-                      >
-                        Nashville
-                      </button>
-                    </span>
-                  </div>
-                </>
-              )}
+                  </>
+                )}
                 <ChordProView
                   text={chords}
                   mode={hasNashvilleData ? displayMode : "chords"}
-                   keyRoot={effectiveKey ?? undefined}
+                  keyRoot={effectiveKey ?? undefined}
                 />
               </div>
             </div>

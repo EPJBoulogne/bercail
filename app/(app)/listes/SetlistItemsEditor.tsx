@@ -30,10 +30,12 @@ export function SetlistItemsEditor({
   setlistId,
   initialItems,
   allSongs,
+  preferredMode = "chords",
 }: {
   setlistId: string;
   initialItems: Item[];
   allSongs: AllSong[];
+  preferredMode?: "chords" | "nashville";
 }) {
   const [items, setItems] = useState(initialItems);
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -155,7 +157,9 @@ export function SetlistItemsEditor({
             className="flex items-center gap-2 px-3 py-2.5 cursor-grab"
           >
             <span className="text-gray-300 text-sm flex-shrink-0">⠿</span>
-            <span className="text-sm min-w-0 flex-1 truncate">{item.songs?.title}</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm line-clamp-2">{item.songs?.title}</p>
+            </div>
             <select
               value={item.song_key}
               onChange={(e) => handleKeyChange(item.id, e.target.value)}
@@ -175,6 +179,7 @@ export function SetlistItemsEditor({
                 referenceUrl={item.songs.reference_url}
                 portailRef={item.songs.portail_ref}
                 nashvilleRoot={item.songs.nashville_root}
+                preferredMode={preferredMode}
               />
             )}
             <button

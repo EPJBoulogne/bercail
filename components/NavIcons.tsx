@@ -1,6 +1,6 @@
 type IconProps = { className?: string };
 
-const base = "w-[22px] h-[22px]";
+const base = "w-full h-full";
 
 export function HomeIcon({ className = "" }: IconProps) {
   return (
@@ -38,6 +38,23 @@ export function ListIcon({ className = "" }: IconProps) {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`${base} ${className}`} aria-hidden="true">
       <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M4.5 6.75h.008v.008H4.5V6.75zm0 5.25h.008v.008H4.5V12zm0 5.25h.008v.008H4.5v-.008z" />
+    </svg>
+  );
+}
+
+export function PlayIcon({ className = "" }: IconProps) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={`${base} ${className}`} aria-hidden="true">
+      <path d="M8 5v14l11-7-11-7z" />
+    </svg>
+  );
+}
+
+export function PauseIcon({ className = "" }: IconProps) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={`${base} ${className}`} aria-hidden="true">
+      <rect x="6" y="5" width="4" height="14" rx="1" />
+      <rect x="14" y="5" width="4" height="14" rx="1" />
     </svg>
   );
 }
