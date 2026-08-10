@@ -19,17 +19,21 @@ export default async function PreferencesPage({
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("name, phone, reminders_enabled, default_department_id, nashville_display_mode")
+    .select("name, phone, system_role, reminders_enabled, default_department_id, nashville_display_mode")
     .eq("id", userId)
     .single();
 
   const { data: memberships } = await supabase
     .from("department_members")
-    .select("departments(id, name)")
+    .select("departments(id, name, color, is_worship)")
     .eq("user_id", userId);
   const myDepartments = (memberships ?? [])
     .map((m: any) => m.departments)
     .filter(Boolean);
+
+  const isWorshipMember =
+    profile?.system_role === "admin" ||
+    myDepartments.some((d: any) => d.is_worship);
 
   const tab =
     searchParams.tab === "preferences"
@@ -52,7 +56,7 @@ export default async function PreferencesPage({
             tab === "account" ? "bg-accent text-white" : "border border-gray-300"
           }`}
         >
-          Compte
+          Informations
         </Link>
         <Link
           href="/preferences?tab=preferences"
@@ -84,6 +88,8 @@ export default async function PreferencesPage({
           remindersEnabled={profile?.reminders_enabled ?? true}
           defaultDepartmentId={profile?.default_department_id ?? null}
           departments={myDepartments}
+          isManager={profile?.system_role === "dept_manager"}
+          isWorshipMember={isWorshipMember}
           nashvilleDisplayMode={(profile?.nashville_display_mode as "chords" | "nashville") ?? "chords"}
         />
       )}

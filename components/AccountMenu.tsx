@@ -14,9 +14,11 @@ const roleLabel: Record<string, string> = {
 export function AccountMenu({
   name,
   role,
+  managedDepartments = [],
 }: {
   name: string;
   role: string;
+  managedDepartments?: string[];
 }) {
   const router = useRouter();
   const supabase = createClient();
@@ -62,6 +64,11 @@ export function AccountMenu({
             <span className="text-[11px] bg-gray-100 text-gray-600 rounded-full px-2 py-0.5">
               {roleLabel[role] ?? role}
             </span>
+            {managedDepartments.length > 0 && (
+              <p className="text-[11px] text-gray-400 mt-1.5">
+                Responsable : {managedDepartments.join(", ")}
+              </p>
+            )}
           </div>
 
           <Link

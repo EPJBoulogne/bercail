@@ -46,7 +46,9 @@ export function MobileNav({ isWorshipMember }: { isWorshipMember: boolean }) {
                   active ? "bg-accent-soft text-accent" : "text-gray-400"
                 }`}
               >
-                <Icon />
+                <span className="w-5 h-5 inline-block">
+                  <Icon />
+                </span>
               </span>
               <span
                 className={`text-[10.5px] leading-none truncate max-w-full px-0.5 mt-0.5 ${

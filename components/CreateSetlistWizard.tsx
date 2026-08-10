@@ -23,9 +23,10 @@ export function CreateSetlistWizard({
   const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState("");
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<string[]>([]); // ordre de sélection
+  const [selected, setSelected] = useState<string[]>([]);
   const [eventId, setEventId] = useState("");
   const [leadId, setLeadId] = useState("");
+  const [date, setDate] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -35,9 +36,6 @@ export function CreateSetlistWizard({
 
     const titleMatches = songs.filter((s) => normalizeSearch(s.title).includes(q));
     const titleMatchIds = new Set(titleMatches.map((s) => s.id));
-    // Même règle que sur Répertoire : un mot isolé trop courant
-    // noierait les résultats, on ne cherche dans les paroles qu'à
-    // partir d'une phrase d'au moins deux mots.
     const lyricsMatches =
       q.trim().split(/\s+/).length >= 2
         ? songs
@@ -63,15 +61,21 @@ export function CreateSetlistWizard({
     setSelected([]);
     setEventId("");
     setLeadId("");
+    setDate("");
     setError(null);
   }
 
   function handleSubmit() {
     setError(null);
+    if (!eventId && !date) {
+      setError("Rattachez un événement ou renseignez une date.");
+      return;
+    }
     const formData = new FormData();
     formData.set("name", name || "Liste sans titre");
     formData.set("eventId", eventId);
     formData.set("leadId", leadId);
+    formData.set("date", date);
     selected.forEach((id) => formData.append("songIds", id));
 
     startTransition(async () => {
@@ -181,7 +185,7 @@ export function CreateSetlistWizard({
                   Créer une liste — étape 2/2
                 </h2>
                 <p className="text-xs text-gray-500 mb-4">
-                  Rattacher à un événement et désigner un lead (facultatifs).
+                  Rattachez un événement, ou renseignez une date si aucun événement ne convient.
                 </p>
 
                 <div className="mb-3">
@@ -201,6 +205,21 @@ export function CreateSetlistWizard({
                     ))}
                   </select>
                 </div>
+
+                {!eventId && (
+                  <div className="mb-3">
+                    <label className="block text-xs uppercase text-gray-500 mb-1">
+                      Date (requise sans événement)
+                    </label>
+                    <input
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                )}
+
                 <div className="mb-4">
                   <label className="block text-xs uppercase text-gray-500 mb-1">
                     Lead
@@ -230,7 +249,7 @@ export function CreateSetlistWizard({
                   </button>
                   <button
                     onClick={handleSubmit}
-                    disabled={pending}
+                    disabled={pending || (!eventId && !date)}
                     className="bg-accent text-white text-sm rounded-md px-3 py-2 disabled:opacity-60"
                   >
                     {pending ? "Création…" : "Créer la liste"}

@@ -20,12 +20,12 @@ export default async function ListesPage() {
     supabase
       .from("setlists")
       .select(
-        "id, name, events(title, date), profiles!setlists_lead_id_fkey(name), setlist_items(count)"
+        "id, name, date, events(title, date), profiles!setlists_lead_id_fkey(name), setlist_items(count)"
       )
       .order("created_at", { ascending: false }),
     supabase
       .from("songs")
-      .select("id, title, song_key, lyrics, chords, reference_url, portail_ref, nashville_root")
+      .select("id, title, song_key, lyrics, chords, reference_url, portail_ref")
       .order("title"),
     supabase
       .from("events")
@@ -35,7 +35,10 @@ export default async function ListesPage() {
     supabase.from("departments").select("id").eq("is_worship", true),
   ]);
 
-  const setlists = (allSetlists ?? []).filter((s: any) => !s.events || s.events.date >= today);
+  const setlists = (allSetlists ?? []).filter((s: any) => {
+    const effectiveDate = s.events?.date ?? s.date;
+    return effectiveDate >= today;
+  });
 
   const worshipDeptIds = (worshipDepts ?? []).map((d) => d.id);
   const { data: memberRows } = await supabase
@@ -72,7 +75,8 @@ export default async function ListesPage() {
             <strong className="text-sm">{s.name}</strong>
             <p className="text-xs text-gray-500 mt-2">
               {s.setlist_items?.[0]?.count ?? 0} chant(s)
-              {s.events && ` · ${s.events.title} — ${s.events.date}`}
+              {(s.events || s.date) &&
+                ` · ${s.events?.title ?? "Sans événement"} — ${s.events?.date ?? s.date}`}
               {s.profiles && ` · Lead : ${s.profiles.name}`}
             </p>
           </Link>

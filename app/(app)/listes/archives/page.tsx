@@ -26,12 +26,15 @@ export default async function ArchivesPage({
   const { data: allSetlists } = await supabase
     .from("setlists")
     .select(
-      "id, name, event_id, events(title, date), lead_id, profiles!setlists_lead_id_fkey(name), setlist_items(id, song_key, songs(title))"
+      "id, name, date, event_id, events(title, date), lead_id, profiles!setlists_lead_id_fkey(name), setlist_items(id, song_key, songs(title))"
     )
     .order("created_at", { ascending: false });
 
   const today = new Date().toISOString().slice(0, 10);
-  const archived = (allSetlists ?? []).filter((s: any) => s.events && s.events.date < today);
+  const archived = (allSetlists ?? []).filter((s: any) => {
+    const effectiveDate = s.events?.date ?? s.date;
+    return effectiveDate && effectiveDate < today;
+  });
 
   const dateFrom = searchParams.dateFrom ?? "";
   const dateTo = searchParams.dateTo ?? "";
@@ -46,8 +49,9 @@ export default async function ArchivesPage({
   );
 
   const filteredLists = archived.filter((s: any) => {
-    if (dateFrom && s.events.date < dateFrom) return false;
-    if (dateTo && s.events.date > dateTo) return false;
+    const effectiveDate = s.events?.date ?? s.date;
+    if (dateFrom && effectiveDate < dateFrom) return false;
+    if (dateTo && effectiveDate > dateTo) return false;
     if (leadFilter && s.lead_id !== leadFilter) return false;
     return true;
   });
@@ -57,7 +61,7 @@ export default async function ArchivesPage({
       songTitle: item.songs?.title ?? "",
       key: item.song_key,
       listName: s.name,
-      eventDate: s.events?.date,
+      eventDate: s.events?.date ?? s.date,
       leadName: s.profiles?.name ?? null,
       leadId: s.lead_id,
     }))
@@ -159,7 +163,8 @@ export default async function ArchivesPage({
               >
                 <strong className="text-sm">{s.name}</strong>
                 <p className="text-xs text-gray-500 mt-2">
-                  {s.setlist_items?.length ?? 0} chant(s) · {s.events.title} — {s.events.date}
+                  {s.setlist_items?.length ?? 0} chant(s) ·{" "}
+                  {s.events?.title ?? "Sans événement"} — {s.events?.date ?? s.date}
                   {s.profiles && ` · Lead : ${s.profiles.name}`}
                 </p>
               </Link>

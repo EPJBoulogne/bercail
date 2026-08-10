@@ -14,11 +14,13 @@ export async function updateAccount(formData: FormData) {
   const phone = (formData.get("phone") as string)?.trim();
   const email = (formData.get("email") as string)?.trim();
   if (!name) throw new Error("Le nom est requis.");
+
   const { error: profileError } = await supabase
     .from("profiles")
     .update({ name, phone: phone || null })
     .eq("id", userId);
   if (profileError) throw new Error(profileError.message);
+
   // Un changement d'email passe par le flux sécurisé de Supabase : un
   // email de confirmation part vers la NOUVELLE adresse, et le
   // changement ne devient effectif qu'une fois ce lien cliqué. La copie
@@ -30,28 +32,51 @@ export async function updateAccount(formData: FormData) {
     if (emailError) throw new Error(emailError.message);
     emailChangeRequested = true;
   }
+
   revalidatePath("/preferences");
   return { emailChangeRequested };
 }
 
-export async function updatePreferences(formData: FormData) {
+export async function updateReminders(enabled: boolean) {
   const supabase = await createClient();
 
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   if (claimsError || !claimsData) throw new Error("Non connecté.");
   const userId = claimsData.claims.sub as string;
 
-  const remindersEnabled = formData.get("remindersEnabled") === "on";
-  const defaultDepartmentId = (formData.get("defaultDepartmentId") as string) || null;
-  const nashvilleDisplayMode = (formData.get("nashvilleDisplayMode") as string) || "chords";
+  const { error } = await supabase
+    .from("profiles")
+    .update({ reminders_enabled: enabled })
+    .eq("id", userId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/preferences");
+}
+
+export async function updateDefaultDepartment(departmentId: string) {
+  const supabase = await createClient();
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) throw new Error("Non connecté.");
+  const userId = claimsData.claims.sub as string;
 
   const { error } = await supabase
     .from("profiles")
-    .update({
-      reminders_enabled: remindersEnabled,
-      default_department_id: defaultDepartmentId,
-      nashville_display_mode: nashvilleDisplayMode,
-    })
+    .update({ default_department_id: departmentId || null })
+    .eq("id", userId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/preferences");
+}
+
+export async function updateNashvilleMode(mode: "chords" | "nashville") {
+  const supabase = await createClient();
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) throw new Error("Non connecté.");
+  const userId = claimsData.claims.sub as string;
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ nashville_display_mode: mode })
     .eq("id", userId);
   if (error) throw new Error(error.message);
   revalidatePath("/preferences");

@@ -2,6 +2,7 @@ import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { SetlistItemsEditor } from "../SetlistItemsEditor";
+import { SetlistInfoSection } from "@/components/SetlistInfoSection";
 import { GenerateLyricsButton } from "@/components/GenerateLyricsButton";
 
 export default async function SetlistDetailPage({
@@ -16,25 +17,40 @@ export default async function SetlistDetailPage({
   if (claimsError || !claimsData) redirect("/login");
   const userId = claimsData.claims.sub as string;
 
-  const [{ data: setlist }, { data: items }, { data: allSongs }, { data: me }] = await Promise.all([
-    supabase
-      .from("setlists")
-      .select("id, name, events(title, date), profiles!setlists_lead_id_fkey(name)")
-      .eq("id", id)
-      .single(),
-    supabase
-      .from("setlist_items")
-      .select("id, song_key, songs(id, title, lyrics, chords, reference_url, portail_ref, nashville_root)")
-      .eq("setlist_id", id)
-      .order("position"),
-    supabase
-      .from("songs")
-      .select("id, title, song_key, lyrics, chords, reference_url, portail_ref, nashville_root")
-      .order("title"),
-    supabase.from("profiles").select("nashville_display_mode").eq("id", userId).single(),
-  ]);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const [{ data: setlist }, { data: items }, { data: allSongs }, { data: me }, { data: events }, { data: worshipDepts }] =
+    await Promise.all([
+      supabase
+        .from("setlists")
+        .select("id, name, date, event_id, events(id, title, date), lead_id, profiles!setlists_lead_id_fkey(name)")
+        .eq("id", id)
+        .single(),
+      supabase
+        .from("setlist_items")
+        .select("id, song_key, songs(id, title, lyrics, chords, reference_url, portail_ref, nashville_root)")
+        .eq("setlist_id", id)
+        .order("position"),
+      supabase
+        .from("songs")
+        .select("id, title, song_key, lyrics, chords, reference_url, portail_ref, nashville_root")
+        .order("title"),
+      supabase.from("profiles").select("nashville_display_mode").eq("id", userId).single(),
+      supabase.from("events").select("id, title, date").gte("date", today).order("date"),
+      supabase.from("departments").select("id").eq("is_worship", true),
+    ]);
 
   if (!setlist) notFound();
+
+  const worshipDeptIds = (worshipDepts ?? []).map((d) => d.id);
+  const { data: memberRows } = await supabase
+    .from("department_members")
+    .select("profiles(id, name)")
+    .in(
+      "department_id",
+      worshipDeptIds.length ? worshipDeptIds : ["00000000-0000-0000-0000-000000000000"]
+    );
+  const members = (memberRows ?? []).map((m: any) => m.profiles).filter(Boolean);
 
   const event = (setlist as any).events;
   const lead = (setlist as any).profiles;
@@ -44,6 +60,14 @@ export default async function SetlistDetailPage({
     lyrics: i.songs?.lyrics ?? null,
   }));
 
+  // Si l'événement actuel de la liste n'est plus dans la liste des
+  // événements futurs (déjà passé), on l'ajoute quand même aux options
+  // pour ne pas le faire disparaître du formulaire d'édition.
+  const eventOptions =
+    event && !(events ?? []).some((e) => e.id === event.id)
+      ? [{ id: event.id, title: event.title, date: event.date }, ...(events ?? [])]
+      : events ?? [];
+
   return (
     <div className="p-6 md:p-8 max-w-xl">
       <Link href="/listes" className="text-sm text-gray-500 mb-4 inline-block">
@@ -51,14 +75,16 @@ export default async function SetlistDetailPage({
       </Link>
       <h1 className="font-display text-xl font-semibold mb-4">{setlist.name}</h1>
 
-      <div className="bg-white border border-gray-200 rounded-lg p-4 mb-4">
-        <p className="text-sm text-gray-500">
-          {event ? `Rattachée à : ${event.title} — ${event.date}` : "Non rattachée à un événement"}
-        </p>
-        <p className="text-sm text-gray-500">
-          Lead : {lead?.name ?? "Non renseigné"}
-        </p>
-      </div>
+      <SetlistInfoSection
+        setlistId={setlist.id}
+        name={setlist.name}
+        eventId={setlist.event_id}
+        eventLabel={event ? `${event.title} — ${event.date}` : null}
+        date={setlist.date}
+        leadId={setlist.lead_id}
+        events={eventOptions}
+        members={members}
+      />
 
       <SetlistItemsEditor
         setlistId={setlist.id}

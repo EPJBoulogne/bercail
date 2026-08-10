@@ -258,7 +258,9 @@ export function SongViewButton({
         title={"Ouvrir " + title}
         className="w-8 h-8 flex items-center justify-center rounded-md bg-accent-soft text-accent flex-shrink-0"
       >
-        <MusicIcon />
+        <span className="w-4 h-4 inline-block">
+          <MusicIcon />
+        </span>
       </button>
       {open && (
         <div

@@ -44,14 +44,16 @@ export default async function AppLayout({
       <div className="min-h-screen flex flex-col md:flex-row">
         <Sidebar isWorshipMember={isWorshipMember} />
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="flex items-center justify-between gap-3 px-6 py-3 border-b border-gray-200 bg-white">
+          <header className="flex items-center gap-3 px-6 py-3 border-b border-gray-200 bg-white">
             <Link
               href="/"
               className="md:hidden font-display text-base font-semibold text-ink"
             >
               Bercail<span className="text-accent">.</span>
             </Link>
-            <AccountMenu name={profile.name} role={profile.system_role} />
+            <div className="ml-auto">
+              <AccountMenu name={profile.name} role={profile.system_role} />
+            </div>
           </header>
           <main
             className="flex-1 md:pb-0"

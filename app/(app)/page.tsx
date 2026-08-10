@@ -8,47 +8,28 @@ export default async function DashboardPage() {
   if (!claimsData) return null; // le layout gère déjà la redirection si non connecté
   const userId = claimsData.claims.sub as string;
 
-  const { data: me } = await supabase
-    .from("profiles")
-    .select("system_role")
-    .eq("id", userId)
-    .single();
-  const canManage = me?.system_role === "admin" || me?.system_role === "dept_manager";
-
   const today = new Date().toISOString().slice(0, 10);
 
   const { data: events } = await supabase
     .from("events")
     .select(
-      "id, title, date, department_id, departments(name, color), event_assignments(id, user_id, status, role_id, profiles(name))"
+      "id, title, date, event_departments(departments(name, color)), event_assignments(id, user_id, status)"
     )
     .gte("date", today)
     .order("date");
 
-  const { data: departments } = await supabase
-    .from("departments")
-    .select("id, department_members(profiles(id, name)), department_roles(id, title)");
-  const departmentsMap = new Map(
-    (departments ?? []).map((d: any) => [
-      d.id,
-      {
-        members: (d.department_members ?? []).map((m: any) => m.profiles).filter(Boolean),
-        roles: d.department_roles ?? [],
-      },
-    ])
-  );
+  const eventsForDisplay = (events ?? []).map((e: any) => ({
+    ...e,
+    departments: (e.event_departments ?? []).map((ed: any) => ed.departments).filter(Boolean),
+  }));
 
-  const { data: unavailability } = await supabase
-    .from("unavailability")
-    .select("user_id, start_date, end_date");
-
-  const invited = (events ?? []).filter((e: any) =>
+  const invited = eventsForDisplay.filter((e: any) =>
     e.event_assignments.some((a: any) => a.user_id === userId && a.status === "invited")
   );
-  const accepted = (events ?? []).filter((e: any) =>
+  const accepted = eventsForDisplay.filter((e: any) =>
     e.event_assignments.some((a: any) => a.user_id === userId && a.status === "accepted")
   );
-  const openEvents = (events ?? []).filter(
+  const openEvents = eventsForDisplay.filter(
     (e: any) => !e.event_assignments.some((a: any) => a.user_id === userId)
   );
 
@@ -57,15 +38,7 @@ export default async function DashboardPage() {
     return (
       <div className="space-y-3">
         {list.map((e: any) => (
-          <EventCard
-            key={e.id}
-            event={e}
-            currentUserId={userId}
-            canManage={canManage}
-            unavailability={unavailability ?? []}
-            roles={departmentsMap.get(e.department_id)?.roles ?? []}
-            members={departmentsMap.get(e.department_id)?.members ?? []}
-          />
+          <EventCard key={e.id} event={e} currentUserId={userId} />
         ))}
       </div>
     );

@@ -43,7 +43,9 @@ export function Sidebar({ isWorshipMember }: { isWorshipMember: boolean }) {
                 : "border-transparent text-white/60 hover:text-white hover:bg-white/5"
             }`}
           >
-            <Icon className={active ? "text-accent" : ""} />
+            <span className="w-[22px] h-[22px] flex-shrink-0 inline-block">
+              <Icon className={active ? "text-accent" : ""} />
+            </span>
             <span>{label}</span>
           </Link>
         );

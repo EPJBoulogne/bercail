@@ -2,6 +2,8 @@
 
 import { useState, useTransition, useMemo } from "react";
 import { createEvent } from "@/app/(app)/calendrier/actions";
+import { TogglePills } from "@/components/TogglePills";
+import { PersonPicker } from "@/components/PersonPicker";
 
 type Member = { id: string; name: string };
 type Role = { id: string; title: string };
@@ -15,38 +17,78 @@ export function CreateEventModal({
   defaultDate: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"form" | "participants">("form");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [departmentId, setDepartmentId] = useState(departments[0]?.id ?? "");
-  const [search, setSearch] = useState("");
+
+  const [title, setTitle] = useState("");
+  const [date, setDate] = useState(defaultDate);
+  const [recurrence, setRecurrence] = useState("none");
+  const [departmentIds, setDepartmentIds] = useState<string[]>(
+    departments[0] ? [departments[0].id] : []
+  );
   const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [rolesByPerson, setRolesByPerson] = useState<Record<string, string>>({});
 
-  const department = departments.find((d) => d.id === departmentId);
-  const filteredMembers = useMemo(() => {
-    if (!department) return [];
-    return department.members.filter((m) =>
-      m.name.toLowerCase().includes(search.toLowerCase())
-    );
-  }, [department, search]);
+  const selectedDepartments = departments.filter((d) => departmentIds.includes(d.id));
 
-  function toggleAll(state: boolean) {
-    if (!department) return;
-    setChecked(state ? new Set(department.members.map((m) => m.id)) : new Set());
+  const availableMembers = useMemo(() => {
+    const seen = new Map<string, Member>();
+    for (const d of selectedDepartments) for (const m of d.members) seen.set(m.id, m);
+    return Array.from(seen.values());
+  }, [selectedDepartments]);
+
+  const availableRoles = useMemo(() => {
+    const seen = new Map<string, Role>();
+    for (const d of selectedDepartments) for (const r of d.roles) seen.set(r.id, r);
+    return Array.from(seen.values());
+  }, [selectedDepartments]);
+
+  function handleDepartmentChange(next: string[]) {
+    setDepartmentIds(next);
+    setChecked(new Set());
+    setRolesByPerson({});
+  }
+
+  function togglePerson(id: string) {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function reset() {
+    setView("form");
+    setTitle("");
+    setDate(defaultDate);
+    setRecurrence("none");
+    setChecked(new Set());
+    setRolesByPerson({});
+    setError(null);
   }
 
   function handleSubmit(formData: FormData) {
     setError(null);
+    if (departmentIds.length === 0) {
+      setError("Sélectionnez au moins un département.");
+      return;
+    }
     startTransition(async () => {
       try {
         await createEvent(formData);
         setOpen(false);
-        setChecked(new Set());
-        setSearch("");
+        reset();
       } catch (e: any) {
         setError(e.message ?? "Une erreur est survenue.");
       }
     });
   }
+
+  const selectedNames = availableMembers
+    .filter((m) => checked.has(m.id))
+    .map((m) => m.name);
 
   return (
     <>
@@ -60,153 +102,162 @@ export function CreateEventModal({
       {open && (
         <div
           className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
-          onClick={() => !pending && setOpen(false)}
+          onClick={() => !pending && view === "form" && setOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-lg p-6 w-full max-w-sm max-h-[90vh] overflow-y-auto"
+            className={`bg-white rounded-lg w-full max-w-sm ${
+              view === "form" ? "p-6 max-h-[90vh] overflow-y-auto" : "overflow-hidden"
+            }`}
           >
-            <h2 className="font-display text-lg font-semibold mb-4">
-              Créer un événement
-            </h2>
+            {view === "participants" ? (
+              <PersonPicker
+                people={availableMembers}
+                roles={availableRoles}
+                selected={checked}
+                rolesByPerson={rolesByPerson}
+                onToggle={togglePerson}
+                onSelectAll={(all) =>
+                  setChecked(all ? new Set(availableMembers.map((m) => m.id)) : new Set())
+                }
+                onRoleChange={(personId, roleId) =>
+                  setRolesByPerson((prev) => ({ ...prev, [personId]: roleId }))
+                }
+                onClose={() => setView("form")}
+              />
+            ) : (
+              <>
+                <h2 className="font-display text-lg font-semibold mb-4">
+                  Créer un événement
+                </h2>
 
-            <form action={handleSubmit} className="space-y-3">
-              <div>
-                <label className="block text-xs uppercase text-gray-500 mb-1">
-                  Titre
-                </label>
-                <input
-                  name="title"
-                  required
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs uppercase text-gray-500 mb-1">
-                  Date
-                </label>
-                <input
-                  name="date"
-                  type="date"
-                  defaultValue={defaultDate}
-                  required
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs uppercase text-gray-500 mb-1">
-                  Département
-                </label>
-                <select
-                  name="departmentId"
-                  value={departmentId}
-                  onChange={(e) => {
-                    setDepartmentId(e.target.value);
-                    setChecked(new Set());
-                  }}
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-                >
-                  {departments.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs uppercase text-gray-500 mb-1">
-                  Récurrence
-                </label>
-                <select
-                  name="recurrence"
-                  defaultValue="none"
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-                >
-                  <option value="none">Ne se répète pas</option>
-                  <option value="weekly">Toutes les semaines</option>
-                  <option value="biweekly">Toutes les 2 semaines</option>
-                  <option value="monthly">Tous les mois</option>
-                </select>
-              </div>
+                <form action={handleSubmit} className="space-y-3">
+                  <div>
+                    <label className="block text-xs uppercase text-gray-500 mb-1">
+                      Titre
+                    </label>
+                    <input
+                      name="title"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      required
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs uppercase text-gray-500 mb-1">
+                      Date
+                    </label>
+                    <input
+                      name="date"
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      required
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                    />
+                  </div>
 
-              <div>
-                <p className="text-xs uppercase text-gray-500 mb-1">
-                  Participants (membres du département)
-                </p>
-                <input
-                  placeholder="Rechercher un nom…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm mb-2"
-                />
-                <label className="flex items-center gap-2 text-xs mb-2">
-                  <input
-                    type="checkbox"
-                    checked={department ? checked.size === department.members.length && department.members.length > 0 : false}
-                    onChange={(e) => toggleAll(e.target.checked)}
-                  />
-                  Tout sélectionner / désélectionner
-                </label>
-                <div className="border border-gray-200 rounded-md p-2 max-h-40 overflow-y-auto space-y-1">
-                  {filteredMembers.map((m) => (
-                    <div key={m.id} className="flex items-center gap-2">
-                      <label className="flex items-center gap-2 text-sm flex-1">
-                        <input
-                          type="checkbox"
-                          name="inviteeIds"
-                          value={m.id}
-                          checked={checked.has(m.id)}
-                          onChange={(e) => {
-                            const next = new Set(checked);
-                            if (e.target.checked) next.add(m.id);
-                            else next.delete(m.id);
-                            setChecked(next);
-                          }}
-                        />
-                        {m.name}
-                      </label>
-                      {checked.has(m.id) && department && department.roles.length > 0 && (
-                        <select
-                          name={`role_${m.id}`}
-                          defaultValue=""
-                          className="text-xs border border-gray-300 rounded-md px-1.5 py-1"
-                        >
-                          <option value="">Aucun rôle</option>
-                          {department.roles.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.title}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
+                  <div>
+                    <label className="block text-xs uppercase text-gray-500 mb-1.5">
+                      Départements concernés
+                    </label>
+                    <TogglePills
+                      options={departments.map((d) => ({ id: d.id, label: d.name }))}
+                      value={departmentIds}
+                      onChange={handleDepartmentChange}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs uppercase text-gray-500 mb-1">
+                      Récurrence
+                    </label>
+                    <select
+                      name="recurrence"
+                      value={recurrence}
+                      onChange={(e) => setRecurrence(e.target.value)}
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                    >
+                      <option value="none">Ne se répète pas</option>
+                      <option value="weekly">Toutes les semaines</option>
+                      <option value="biweekly">Toutes les 2 semaines</option>
+                      <option value="monthly">Tous les mois</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs uppercase text-gray-500 mb-1">
+                      Participants
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setView("participants")}
+                      disabled={availableMembers.length === 0}
+                      className="w-full flex items-center justify-between rounded-md border border-gray-300 px-3 py-2 text-sm text-left disabled:opacity-60"
+                    >
+                      <span className={checked.size === 0 ? "text-gray-400" : ""}>
+                        {availableMembers.length === 0
+                          ? "Sélectionnez un département d'abord"
+                          : checked.size === 0
+                          ? "Aucun participant"
+                          : `${checked.size} personne${checked.size > 1 ? "s" : ""} sélectionnée${checked.size > 1 ? "s" : ""}`}
+                      </span>
+                      <span className="text-gray-400 flex-shrink-0">›</span>
+                    </button>
+                    {selectedNames.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {selectedNames.map((n) => (
+                          <span
+                            key={n}
+                            className="text-[11px] bg-gray-100 text-gray-700 rounded-full px-2.5 py-0.5"
+                          >
+                            {n}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {departmentIds.map((id) => (
+                    <input key={id} type="hidden" name="departmentIds" value={id} />
                   ))}
-                  {filteredMembers.length === 0 && (
-                    <p className="text-xs text-gray-500">Aucun membre.</p>
+                  {Array.from(checked).map((id) => (
+                    <input key={id} type="hidden" name="inviteeIds" value={id} />
+                  ))}
+                  {Array.from(checked).map((id) =>
+                    rolesByPerson[id] ? (
+                      <input
+                        key={`role_${id}`}
+                        type="hidden"
+                        name={`role_${id}`}
+                        value={rolesByPerson[id]}
+                      />
+                    ) : null
                   )}
-                </div>
-              </div>
 
-              {error && <p className="text-sm text-danger">{error}</p>}
+                  {error && <p className="text-sm text-danger">{error}</p>}
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  disabled={pending}
-                  className="text-sm border border-gray-300 rounded-md px-3 py-2"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={pending}
-                  className="bg-accent text-white text-sm rounded-md px-3 py-2 disabled:opacity-60"
-                >
-                  {pending ? "Création…" : "Créer"}
-                </button>
-              </div>
-            </form>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setOpen(false)}
+                      disabled={pending}
+                      className="text-sm border border-gray-300 rounded-md px-3 py-2"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={pending || departmentIds.length === 0}
+                      className="bg-accent text-white text-sm rounded-md px-3 py-2 disabled:opacity-60"
+                    >
+                      {pending ? "Création…" : "Créer"}
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
           </div>
         </div>
       )}

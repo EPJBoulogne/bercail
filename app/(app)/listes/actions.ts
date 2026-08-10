@@ -14,15 +14,19 @@ export async function createSetlist(formData: FormData) {
   const name = formData.get("name") as string;
   const eventId = (formData.get("eventId") as string) || null;
   const leadId = (formData.get("leadId") as string) || null;
+  const date = (formData.get("date") as string) || null;
   const songIds = formData.getAll("songIds") as string[];
 
   if (!name || songIds.length === 0) {
     throw new Error("Le nom et au moins un chant sont requis.");
   }
+  if (!eventId && !date) {
+    throw new Error("Rattachez un événement ou renseignez une date.");
+  }
 
   const { data: setlist, error } = await supabase
     .from("setlists")
-    .insert({ name, event_id: eventId, lead_id: leadId, created_by: userId })
+    .insert({ name, event_id: eventId, lead_id: leadId, date, created_by: userId })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
@@ -45,7 +49,6 @@ export async function createSetlist(formData: FormData) {
   revalidatePath("/listes");
   redirect(`/listes/${setlist.id}`);
 }
-
 export async function reorderSetlistItems(setlistId: string, orderedItemIds: string[]) {
   const supabase = await createClient();
 
@@ -124,4 +127,40 @@ export async function addSongsToSetlist(setlistId: string, songIds: string[]) {
 
   revalidatePath(`/listes/${setlistId}`);
   return inserted ?? [];
+}
+
+export async function updateSetlist(setlistId: string, formData: FormData) {
+  const supabase = await createClient();
+
+  const name = formData.get("name") as string;
+  const eventId = (formData.get("eventId") as string) || null;
+  const leadId = (formData.get("leadId") as string) || null;
+  const date = (formData.get("date") as string) || null;
+
+  if (!name) throw new Error("Le nom est requis.");
+  if (!eventId && !date) {
+    throw new Error("Rattachez un événement ou renseignez une date.");
+  }
+
+  const { error } = await supabase
+    .from("setlists")
+    .update({ name, event_id: eventId, lead_id: leadId, date })
+    .eq("id", setlistId);
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/listes/${setlistId}`);
+  revalidatePath("/listes");
+}
+
+export async function deleteSetlist(setlistId: string) {
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from("setlists")
+    .delete()
+    .eq("id", setlistId);
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/listes");
+  redirect("/listes");
 }
