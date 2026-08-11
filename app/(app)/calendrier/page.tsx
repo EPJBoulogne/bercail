@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { CreateEventModal } from "@/components/CreateEventModal";
+import { CalendarGrid } from "./CalendarGrid";
 import { EventCard } from "./EventCard";
 
 const monthNames = [
@@ -13,9 +14,17 @@ export default async function CalendrierPage({
 }: {
   searchParams: { month?: string; year?: string; dept?: string };
 }) {
-  const today = new Date();
-  const month = parseInt(searchParams.month ?? String(today.getMonth() + 1), 10);
-  const year = parseInt(searchParams.year ?? String(today.getFullYear()), 10);
+  const now = new Date();
+  const month = parseInt(searchParams.month ?? String(now.getMonth() + 1), 10);
+  const year = parseInt(searchParams.year ?? String(now.getFullYear()), 10);
+
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const todayLabel = now.toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  const isCurrentMonth = month === now.getMonth() + 1 && year === now.getFullYear();
 
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
@@ -35,10 +44,6 @@ export default async function CalendrierPage({
   const myDepartments = (myMemberships ?? []).map((m: any) => m.departments).filter(Boolean);
   const myDepartmentIds = new Set(myDepartments.map((d: any) => d.id));
 
-  // Le paramètre d'URL prend le dessus dès qu'il est présent (même
-  // vide, pour "Tous" choisi explicitement) ; sinon, on retombe sur
-  // le département par défaut du profil — mais seulement s'il fait
-  // partie des départements de l'utilisateur (sinon "Tous").
   const rawDept = searchParams.dept !== undefined ? searchParams.dept : me?.default_department_id ?? "";
   const activeDept = rawDept === "mine" || myDepartmentIds.has(rawDept) ? rawDept : "";
 
@@ -86,12 +91,9 @@ export default async function CalendrierPage({
   let firstWeekday = new Date(year, month - 1, 1).getDay();
   firstWeekday = firstWeekday === 0 ? 6 : firstWeekday - 1;
 
-  // La grille reste toujours calculée sur TOUS les événements du mois,
-  // jamais sur filteredEvents — c'est le radar de conflit d'espace
-  // partagé, il ne doit jamais dépendre du filtre.
-  const eventDatesMatching = new Set(eventsForDisplay.filter(matchesFilter).map((e: any) => e.date));
-  const eventDatesOther = new Set(
-    eventsForDisplay.filter((e: any) => !matchesFilter(e)).map((e: any) => e.date)
+  const matchingDates = Array.from(new Set(filteredEvents.map((e: any) => e.date)));
+  const otherDates = Array.from(
+    new Set(eventsForDisplay.filter((e: any) => !matchesFilter(e)).map((e: any) => e.date))
   );
 
   function monthLink(delta: number) {
@@ -101,6 +103,11 @@ export default async function CalendrierPage({
     if (m > 12) { m = 1; y += 1; }
     const deptParam = activeDept ? `&dept=${activeDept}` : "";
     return `/calendrier?month=${m}&year=${y}${deptParam}`;
+  }
+
+  function todayLink() {
+    const deptParam = activeDept ? `&dept=${activeDept}` : "";
+    return `/calendrier?month=${now.getMonth() + 1}&year=${now.getFullYear()}${deptParam}`;
   }
 
   function deptLink(id: string) {
@@ -126,7 +133,7 @@ export default async function CalendrierPage({
           )}
         </div>
 
-        <div className="flex items-center gap-3 mb-4">
+        <div className="flex items-center gap-3 mb-1">
           <Link href={monthLink(-1)} className="text-sm border border-gray-300 rounded-md px-2.5 py-1.5">
             ‹
           </Link>
@@ -136,39 +143,31 @@ export default async function CalendrierPage({
           <Link href={monthLink(1)} className="text-sm border border-gray-300 rounded-md px-2.5 py-1.5">
             ›
           </Link>
+          {!isCurrentMonth && (
+            <Link
+              href={todayLink()}
+              className="text-xs bg-ink text-white rounded-md px-2.5 py-1.5 ml-auto md:ml-2"
+            >
+              Aujourd&apos;hui
+            </Link>
+          )}
         </div>
 
-        <div className="grid grid-cols-7 gap-1 max-w-xs mb-4">
-          {["L", "M", "M", "J", "V", "S", "D"].map((d, i) => (
-            <div key={i} className="text-center text-[10px] text-gray-400 py-1">
-              {d}
-            </div>
-          ))}
-          {Array.from({ length: firstWeekday }).map((_, i) => (
-            <div key={`empty-${i}`} />
-          ))}
-          {Array.from({ length: daysInMonth }).map((_, i) => {
-            const day = i + 1;
-            const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-            const matching = eventDatesMatching.has(dateStr);
-            const other = eventDatesOther.has(dateStr);
-            return (
-              <div
-                key={day}
-                className={`relative aspect-square rounded-md border text-xs flex items-center justify-center ${
-                  matching
-                    ? "bg-accent-soft border-accent text-accent font-medium"
-                    : "bg-white border-gray-200"
-                }`}
-              >
-                {day}
-                {other && !matching && (
-                  <span className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-gray-300" />
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <p className="text-xs text-gray-500 mb-4">
+          Nous sommes le <strong className="text-ink">{todayLabel}</strong>
+        </p>
+
+        <CalendarGrid
+          year={year}
+          month={month}
+          daysInMonth={daysInMonth}
+          firstWeekday={firstWeekday}
+          todayStr={todayStr}
+          matchingDates={matchingDates}
+          otherDates={otherDates}
+          canManage={canManage}
+          departments={departmentsForModal}
+        />
 
         {myDepartments.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mb-6">
@@ -212,9 +211,14 @@ export default async function CalendrierPage({
         )}
 
         <div className="space-y-3 max-w-xl">
-          {filteredEvents.map((e: any) => (
-            <EventCard key={e.id} event={e} currentUserId={userId} />
-          ))}
+          {filteredEvents.map((e: any, i: number) => {
+            const isFirstOfDate = i === 0 || filteredEvents[i - 1].date !== e.date;
+            return (
+              <div key={e.id} id={isFirstOfDate ? `day-${e.date}` : undefined} className="scroll-mt-4">
+                <EventCard event={e} currentUserId={userId} />
+              </div>
+            );
+          })}
           {filteredEvents.length === 0 && (
             <p className="text-sm text-gray-500">
               {activeDept ? "Aucun événement pour ce filtre ce mois-ci." : "Aucun événement ce mois-ci."}

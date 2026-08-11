@@ -12,11 +12,19 @@ type Department = { id: string; name: string; members: Member[]; roles: Role[] }
 export function CreateEventModal({
   departments,
   defaultDate,
+  hideTrigger = false,
+  startOpen = false,
+  dateNotice,
+  onClosed,
 }: {
   departments: Department[];
   defaultDate: string;
+  hideTrigger?: boolean;
+  startOpen?: boolean;
+  dateNotice?: string;
+  onClosed?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [view, setView] = useState<"form" | "participants">("form");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -69,6 +77,11 @@ export function CreateEventModal({
     setError(null);
   }
 
+  function closeModal() {
+    setOpen(false);
+    onClosed?.();
+  }
+
   function handleSubmit(formData: FormData) {
     setError(null);
     if (departmentIds.length === 0) {
@@ -78,7 +91,7 @@ export function CreateEventModal({
     startTransition(async () => {
       try {
         await createEvent(formData);
-        setOpen(false);
+        closeModal();
         reset();
       } catch (e: any) {
         setError(e.message ?? "Une erreur est survenue.");
@@ -92,17 +105,19 @@ export function CreateEventModal({
 
   return (
     <>
-      <button
-        onClick={() => setOpen(true)}
-        className="bg-accent text-white text-sm rounded-md px-4 py-2"
-      >
-        + Créer un événement
-      </button>
+      {!hideTrigger && (
+        <button
+          onClick={() => setOpen(true)}
+          className="bg-accent text-white text-sm rounded-md px-4 py-2"
+        >
+          + Créer un événement
+        </button>
+      )}
 
       {open && (
         <div
           className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
-          onClick={() => !pending && view === "form" && setOpen(false)}
+          onClick={() => !pending && view === "form" && closeModal()}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -157,6 +172,9 @@ export function CreateEventModal({
                       className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                     />
                   </div>
+                  {dateNotice && date === defaultDate && (
+                    <p className="text-[11px] text-warning -mt-1">⚠ {dateNotice}</p>
+                  )}
 
                   <div>
                     <label className="block text-xs uppercase text-gray-500 mb-1.5">
@@ -241,7 +259,7 @@ export function CreateEventModal({
                   <div className="flex justify-end gap-2 pt-2">
                     <button
                       type="button"
-                      onClick={() => setOpen(false)}
+                      onClick={closeModal}
                       disabled={pending}
                       className="text-sm border border-gray-300 rounded-md px-3 py-2"
                     >

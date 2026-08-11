@@ -76,3 +76,23 @@ body::before {
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* Surlignage bref d'une date ciblée depuis la grille du calendrier. */
+html {
+  scroll-behavior: smooth;
+}
+
+[id^="day-"]:target {
+  animation: bercail-target-highlight 1.8s ease-out;
+  border-radius: 0.5rem;
+}
+
+@keyframes bercail-target-highlight {
+  0%,
+  45% {
+    box-shadow: 0 0 0 2px #ff5e5b;
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
