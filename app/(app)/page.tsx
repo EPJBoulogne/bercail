@@ -8,7 +8,8 @@ export default async function DashboardPage() {
   if (!claimsData) return null; // le layout gère déjà la redirection si non connecté
   const userId = claimsData.claims.sub as string;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
   const { data: events } = await supabase
     .from("events")

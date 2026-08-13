@@ -129,7 +129,11 @@ export default async function CalendrierPage({
             <p className="text-sm text-gray-500">Le calendrier partagé de l&apos;église.</p>
           </div>
           {canManage && (
-            <CreateEventModal departments={departmentsForModal} defaultDate={startDate} />
+            <CreateEventModal
+              departments={departmentsForModal}
+              defaultDate={startDate}
+              defaultDepartmentId={me?.default_department_id ?? null}
+            />
           )}
         </div>
 
@@ -167,6 +171,7 @@ export default async function CalendrierPage({
           otherDates={otherDates}
           canManage={canManage}
           departments={departmentsForModal}
+          defaultDepartmentId={me?.default_department_id ?? null}
         />
 
         {myDepartments.length > 0 && (

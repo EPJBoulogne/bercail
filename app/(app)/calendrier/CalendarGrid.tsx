@@ -17,6 +17,7 @@ export function CalendarGrid({
   otherDates,
   canManage,
   departments,
+  defaultDepartmentId,
 }: {
   year: number;
   month: number;
@@ -27,6 +28,7 @@ export function CalendarGrid({
   otherDates: string[];
   canManage: boolean;
   departments: Department[];
+  defaultDepartmentId?: string | null;
 }) {
   const [createDate, setCreateDate] = useState<string | null>(null);
 
@@ -104,6 +106,7 @@ export function CalendarGrid({
           key={createDate}
           departments={departments}
           defaultDate={createDate}
+          defaultDepartmentId={defaultDepartmentId}
           hideTrigger
           startOpen
           dateNotice={

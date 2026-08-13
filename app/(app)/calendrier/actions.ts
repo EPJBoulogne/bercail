@@ -24,15 +24,15 @@ export async function createEvent(formData: FormData) {
   const recurGroup = recurrence !== "none" ? crypto.randomUUID() : null;
   let current = new Date(`${date}T00:00:00`);
   for (let i = 0; i < count; i++) {
-    const iso = current.toISOString().slice(0, 10);
+    // Construit la date à partir des composantes locales, jamais via
+    // toISOString() : celui-ci convertit en UTC et décale d'un jour
+    // en arrière pour tout fuseau à l'est de Greenwich.
+    const iso = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, "0")}-${String(current.getDate()).padStart(2, "0")}`;
     const { data: event, error: eventError } = await supabase
       .from("events")
       .insert({
         title,
         date: iso,
-        // Colonne conservée temporairement pour compatibilité avec le
-        // code pas encore migré vers event_departments — premier
-        // département sélectionné, à retirer une fois la migration finie.
         department_id: departmentIds[0],
         recur_group: recurGroup,
       })

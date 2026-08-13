@@ -12,6 +12,7 @@ type Department = { id: string; name: string; members: Member[]; roles: Role[] }
 export function CreateEventModal({
   departments,
   defaultDate,
+  defaultDepartmentId,
   hideTrigger = false,
   startOpen = false,
   dateNotice,
@@ -19,11 +20,17 @@ export function CreateEventModal({
 }: {
   departments: Department[];
   defaultDate: string;
+  defaultDepartmentId?: string | null;
   hideTrigger?: boolean;
   startOpen?: boolean;
   dateNotice?: string;
   onClosed?: () => void;
 }) {
+  const initialDepartmentIds =
+    defaultDepartmentId && departments.some((d) => d.id === defaultDepartmentId)
+      ? [defaultDepartmentId]
+      : [];
+
   const [open, setOpen] = useState(startOpen);
   const [view, setView] = useState<"form" | "participants">("form");
   const [error, setError] = useState<string | null>(null);
@@ -32,9 +39,7 @@ export function CreateEventModal({
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(defaultDate);
   const [recurrence, setRecurrence] = useState("none");
-  const [departmentIds, setDepartmentIds] = useState<string[]>(
-    departments[0] ? [departments[0].id] : []
-  );
+  const [departmentIds, setDepartmentIds] = useState<string[]>(initialDepartmentIds);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [rolesByPerson, setRolesByPerson] = useState<Record<string, string>>({});
 
@@ -72,6 +77,7 @@ export function CreateEventModal({
     setTitle("");
     setDate(defaultDate);
     setRecurrence("none");
+    setDepartmentIds(initialDepartmentIds);
     setChecked(new Set());
     setRolesByPerson({});
     setError(null);
