@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { createUserByAdmin } from "@/app/(app)/admin/create-user/actions";
+import { TogglePills } from "@/components/TogglePills";
 
 export function CreateUserModal({
   departments,
@@ -11,13 +12,16 @@ export function CreateUserModal({
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [departmentIds, setDepartmentIds] = useState<string[]>([]);
 
   function handleSubmit(formData: FormData) {
     setError(null);
+    departmentIds.forEach((id) => formData.append("departmentIds", id));
     startTransition(async () => {
       try {
         await createUserByAdmin(formData);
         setOpen(false);
+        setDepartmentIds([]);
       } catch (e: any) {
         setError(e.message ?? "Une erreur est survenue.");
       }
@@ -52,7 +56,7 @@ export function CreateUserModal({
             <form action={handleSubmit} className="space-y-3">
               <div>
                 <label className="block text-xs uppercase text-gray-500 mb-1">
-                  Nom complet
+                  Nom complet <span className="text-danger">*</span>
                 </label>
                 <input
                   name="name"
@@ -62,7 +66,7 @@ export function CreateUserModal({
               </div>
               <div>
                 <label className="block text-xs uppercase text-gray-500 mb-1">
-                  Email
+                  Email <span className="text-danger">*</span>
                 </label>
                 <input
                   name="email"
@@ -81,37 +85,22 @@ export function CreateUserModal({
                   className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                 />
               </div>
-              <div>
-                <label className="block text-xs uppercase text-gray-500 mb-1">
-                  Rôle système
-                </label>
-                <select
-                  name="systemRole"
-                  defaultValue="member"
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-                >
-                  <option value="member">Membre</option>
-                  <option value="dept_manager">Responsable de département</option>
-                  <option value="admin">Administrateur</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs uppercase text-gray-500 mb-1">
-                  Département
-                </label>
-                <select
-                  name="departmentId"
-                  defaultValue=""
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-                >
-                  <option value="">Aucun département</option>
-                  {departments.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {departments.length > 0 && (
+                <div>
+                  <label className="block text-xs uppercase text-gray-500 mb-1.5">
+                    Départements
+                  </label>
+                  <TogglePills
+                    options={departments.map((d) => ({ id: d.id, label: d.name }))}
+                    value={departmentIds}
+                    onChange={setDepartmentIds}
+                  />
+                </div>
+              )}
+              <p className="text-[11px] text-gray-400">
+                Le rôle Administrateur ou Responsable se donne ensuite depuis la fiche de
+                l&apos;utilisateur.
+              </p>
 
               {error && <p className="text-sm text-danger">{error}</p>}
 

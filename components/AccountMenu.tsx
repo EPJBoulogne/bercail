@@ -15,10 +15,14 @@ export function AccountMenu({
   name,
   role,
   managedDepartments = [],
+  pendingCount = 0,
+  canAccessAdminHub = false,
 }: {
   name: string;
   role: string;
   managedDepartments?: string[];
+  pendingCount?: number;
+  canAccessAdminHub?: boolean;
 }) {
   const router = useRouter();
   const supabase = createClient();
@@ -52,9 +56,12 @@ export function AccountMenu({
       <span className="text-sm text-gray-500 mr-2 hidden sm:inline">{name}</span>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="w-8 h-8 rounded-full bg-accent-soft text-accent font-medium text-xs inline-flex items-center justify-center"
+        className="relative w-8 h-8 rounded-full bg-accent-soft text-accent font-medium text-xs inline-flex items-center justify-center"
       >
         {initials}
+        {pendingCount > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-accent border-2 border-white" />
+        )}
       </button>
 
       {open && (
@@ -79,30 +86,19 @@ export function AccountMenu({
             Mon compte
           </Link>
 
-          {role === "admin" && (
-            <>
-              <Link
-                href="/admin/users"
-                onClick={() => setOpen(false)}
-                className="block text-sm px-2.5 py-2 rounded-md hover:bg-gray-50"
-              >
-                Gestion des utilisateurs
-              </Link>
-              <Link
-                href="/admin/departments"
-                onClick={() => setOpen(false)}
-                className="block text-sm px-2.5 py-2 rounded-md hover:bg-gray-50"
-              >
-                Gestion des départements
-              </Link>
-              <Link
-                href="/admin/pending"
-                onClick={() => setOpen(false)}
-                className="block text-sm px-2.5 py-2 rounded-md hover:bg-gray-50"
-              >
-                Comptes en attente
-              </Link>
-            </>
+          {canAccessAdminHub && (
+            <Link
+              href="/admin"
+              onClick={() => setOpen(false)}
+              className="flex items-center justify-between text-sm px-2.5 py-2 rounded-md hover:bg-gray-50"
+            >
+              Administration
+              {pendingCount > 0 && (
+                <span className="text-[10.5px] bg-accent text-white rounded-full px-1.5 py-0.5 font-semibold">
+                  {pendingCount}
+                </span>
+              )}
+            </Link>
           )}
 
           <button

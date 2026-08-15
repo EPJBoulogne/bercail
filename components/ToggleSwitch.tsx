@@ -5,12 +5,14 @@ import { useState } from "react";
 export function ToggleSwitch({
   name,
   defaultChecked = false,
+  disabled = false,
   label,
   description,
   onChange,
 }: {
   name: string;
   defaultChecked?: boolean;
+  disabled?: boolean;
   label: string;
   description?: string;
   onChange?: (checked: boolean) => void;
@@ -18,7 +20,11 @@ export function ToggleSwitch({
   const [checked, setChecked] = useState(defaultChecked);
 
   return (
-    <label className="flex items-center justify-between gap-3 cursor-pointer">
+    <label
+      className={`flex items-center justify-between gap-3 w-full ${
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+      }`}
+    >
       <span className="min-w-0">
         <span className="text-sm block">{label}</span>
         {description && (
@@ -30,6 +36,7 @@ export function ToggleSwitch({
           type="checkbox"
           name={name}
           checked={checked}
+          disabled={disabled}
           onChange={(e) => {
             setChecked(e.target.checked);
             onChange?.(e.target.checked);

@@ -9,6 +9,10 @@ export const colorClasses: Record<string, string> = {
   success: "bg-success",
   warning: "bg-warning",
   danger: "bg-danger",
+  blue: "bg-blue",
+  violet: "bg-violet",
+  teal: "bg-teal",
+  fuchsia: "bg-fuchsia",
 };
 
 export const statusLabel: Record<string, string> = {

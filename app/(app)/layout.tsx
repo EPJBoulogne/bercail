@@ -13,14 +13,13 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
+  
   const supabase = await createClient();
-
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   if (claimsError || !claimsData) redirect("/login");
-
   const userId = claimsData.claims.sub as string;
 
-  const [{ data: profile }, { data: memberships }] = await Promise.all([
+  const [{ data: profile }, { data: memberships }, { data: managerRows }] = await Promise.all([
     supabase
       .from("profiles")
       .select("name, system_role, status")
@@ -30,13 +29,31 @@ export default async function AppLayout({
       .from("department_members")
       .select("departments(is_worship)")
       .eq("user_id", userId),
-  ]);
+    supabase
+      .from("department_members")
+      .select("department_id")
+      .eq("user_id", userId)
+      .eq("is_manager", true)
+      .limit(1),
+      ]);
 
   if (!profile || profile.status !== "active") redirect("/en-attente");
 
   const isWorshipMember =
     profile.system_role === "admin" ||
     (memberships ?? []).some((m: any) => m.departments?.is_worship);
+
+  const canAccessAdminHub =
+    profile.system_role === "admin" || (managerRows ?? []).length > 0;
+
+  let pendingCount = 0;
+  if (profile.system_role === "admin") {
+    const { count } = await supabase
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending");
+    pendingCount = count ?? 0;
+  }
 
   return (
     <>
@@ -52,7 +69,12 @@ export default async function AppLayout({
               Bercail<span className="text-accent">.</span>
             </Link>
             <div className="ml-auto">
-              <AccountMenu name={profile.name} role={profile.system_role} />
+              <AccountMenu
+                name={profile.name}
+                role={profile.system_role}
+                canAccessAdminHub={canAccessAdminHub}
+                pendingCount={pendingCount}
+              />
             </div>
           </header>
           <main

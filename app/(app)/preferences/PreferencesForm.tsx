@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef } from "react";
-import { updateReminders, updateDefaultDepartment, updateNashvilleMode } from "./actions";
+import { updateReminders, updateDefaultDepartment, updateNashvilleMode, updateNotifyOnInvite } from "./actions";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 
 type Department = { id: string; name: string; color: string };
@@ -11,6 +11,10 @@ const badgeClasses: Record<string, string> = {
   success: "bg-success/10 text-success",
   warning: "bg-warning/10 text-warning",
   danger: "bg-danger/10 text-danger",
+  blue: "bg-blue/10 text-blue",
+  violet: "bg-violet/10 text-violet",
+  teal: "bg-teal/10 text-teal",
+  fuchsia: "bg-fuchsia/10 text-fuchsia",
 };
 
 const dotClasses: Record<string, string> = {
@@ -18,10 +22,15 @@ const dotClasses: Record<string, string> = {
   success: "bg-success",
   warning: "bg-warning",
   danger: "bg-danger",
+  blue: "bg-blue",
+  violet: "bg-violet",
+  teal: "bg-teal",
+  fuchsia: "bg-fuchsia",
 };
 
 export function PreferencesForm({
   remindersEnabled,
+  notifyOnInvite,
   defaultDepartmentId,
   departments,
   isManager,
@@ -29,6 +38,7 @@ export function PreferencesForm({
   nashvilleDisplayMode,
 }: {
   remindersEnabled: boolean;
+  notifyOnInvite: boolean;
   defaultDepartmentId: string | null;
   departments: Department[];
   isManager: boolean;
@@ -53,6 +63,18 @@ export function PreferencesForm({
       try {
         await updateReminders(checked);
         flashSaved("reminders");
+      } catch (e: any) {
+        setError(e.message ?? "Une erreur est survenue.");
+      }
+    });
+  }
+
+  function handleNotifyOnInviteChange(checked: boolean) {
+    setError(null);
+    startTransition(async () => {
+      try {
+        await updateNotifyOnInvite(checked);
+        flashSaved("notifyOnInvite");
       } catch (e: any) {
         setError(e.message ?? "Une erreur est survenue.");
       }
@@ -89,7 +111,6 @@ export function PreferencesForm({
       <p className="text-[10px] uppercase text-gray-300 tracking-wide mb-2.5">
         Où je me situe
       </p>
-
       {departments.length > 0 && (
         <div className="mb-3">
           <label className="block text-xs uppercase text-gray-500 mb-1.5">
@@ -121,7 +142,6 @@ export function PreferencesForm({
           </div>
         </div>
       )}
-
       <div>
         <div className="flex items-center justify-between mb-1">
           <label className="text-xs uppercase text-gray-500">
@@ -150,27 +170,32 @@ export function PreferencesForm({
           </p>
         )}
       </div>
-
       <div className="h-px bg-gray-100 my-4" />
-
       <p className="text-[10px] uppercase text-gray-300 tracking-wide mb-2.5">
-        Réglages
+        Notifications par email
       </p>
-
-      <div className={isWorshipMember ? "mb-4" : ""}>
+      <div className="mb-3">
         <div className="flex items-center justify-between">
           <ToggleSwitch
-            name="remindersEnabled"
-            defaultChecked={remindersEnabled}
-            label="Recevoir un rappel avant mes événements"
-            onChange={handleRemindersChange}
+            name="notifyOnInvite"
+            defaultChecked={notifyOnInvite}
+            label="Invitation à un événement"
+            onChange={handleNotifyOnInviteChange}
           />
         </div>
-        {savedField === "reminders" && (
+        {savedField === "notifyOnInvite" && (
           <span className="text-[10px] text-success block mt-1">✓ Enregistré</span>
         )}
       </div>
-
+      <div className={isWorshipMember ? "mb-4" : ""}>
+        <ToggleSwitch
+          name="remindersEnabled"
+          defaultChecked={false}
+          disabled
+          label="Rappel avant mes événements"
+          description="Bientôt disponible"
+        />
+      </div>
       {isWorshipMember && (
         <div>
           <div className="flex items-center justify-between mb-1.5">
@@ -202,7 +227,6 @@ export function PreferencesForm({
           </p>
         </div>
       )}
-
       {error && <p className="text-sm text-danger mt-4">{error}</p>}
     </div>
   );

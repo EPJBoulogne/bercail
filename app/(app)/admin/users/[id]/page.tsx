@@ -30,11 +30,14 @@ export default async function UserDetailPage({
     .single();
   if (!profile) notFound();
 
-  const { data: memberships } = await supabase
+  const { data: membershipRows } = await supabase
     .from("department_members")
-    .select("department_id")
+    .select("department_id, is_manager")
     .eq("user_id", id);
-  const memberDeptIds = (memberships ?? []).map((m) => m.department_id);
+  const memberships = (membershipRows ?? []).map((m: any) => ({
+    departmentId: m.department_id,
+    isManager: m.is_manager,
+  }));
 
   const { data: departments } = await supabase
     .from("departments")
@@ -46,6 +49,7 @@ export default async function UserDetailPage({
       <Breadcrumb
         items={[
           { label: "Tableau de bord", href: "/" },
+          { label: "Administration", href: "/admin" },
           { label: "Utilisateurs", href: "/admin/users" },
           { label: profile.name },
         ]}
@@ -54,16 +58,15 @@ export default async function UserDetailPage({
         ‹ Retour aux utilisateurs
       </Link>
       <h1 className="font-display text-xl font-semibold mb-6">{profile.name}</h1>
-
       <UserDetailSection
         userId={profile.id}
         name={profile.name}
         email={profile.email}
         phone={profile.phone}
-        systemRole={profile.system_role}
+        isAdmin={profile.system_role === "admin"}
         status={profile.status}
         departments={departments ?? []}
-        memberDeptIds={memberDeptIds}
+        memberships={memberships}
       />
     </div>
   );

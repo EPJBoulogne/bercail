@@ -45,7 +45,7 @@ export function CreateDepartmentModal() {
             <form action={handleSubmit} className="space-y-3">
               <div>
                 <label className="block text-xs uppercase text-gray-500 mb-1">
-                  Nom
+                  Nom <span className="text-danger">*</span>
                 </label>
                 <input
                   name="name"
@@ -62,10 +62,14 @@ export function CreateDepartmentModal() {
                   defaultValue="accent"
                   className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                 >
-                  <option value="accent">Indigo</option>
+                  <option value="accent">Corail</option>
                   <option value="success">Vert</option>
                   <option value="warning">Ambre</option>
                   <option value="danger">Rouge</option>
+                  <option value="blue">Bleu</option>
+                  <option value="violet">Violet</option>
+                  <option value="teal">Sarcelle</option>
+                  <option value="fuchsia">Fuchsia</option>
                 </select>
               </div>
               <label className="flex items-center gap-2 text-sm">

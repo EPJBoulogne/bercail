@@ -87,7 +87,7 @@ export default function SignupPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs uppercase text-gray-500 mb-1">
-              Nom complet
+              Nom complet <span className="text-danger">*</span>
             </label>
             <input
               required
@@ -97,7 +97,9 @@ export default function SignupPage() {
             />
           </div>
           <div>
-            <label className="block text-xs uppercase text-gray-500 mb-1">Email</label>
+            <label className="block text-xs uppercase text-gray-500 mb-1">
+              Email <span className="text-danger">*</span>
+            </label>
             <input
               type="email"
               required
@@ -119,7 +121,7 @@ export default function SignupPage() {
           </div>
           <div>
             <label className="block text-xs uppercase text-gray-500 mb-1">
-              Mot de passe
+              Mot de passe <span className="text-danger">*</span>
             </label>
             <div className="relative">
               <input
@@ -152,7 +154,7 @@ export default function SignupPage() {
           </div>
           <div>
             <label className="block text-xs uppercase text-gray-500 mb-1">
-              Confirmer le mot de passe
+              Confirmer le mot de passe <span className="text-danger">*</span>
             </label>
             <div className="relative">
               <input
@@ -185,6 +187,7 @@ export default function SignupPage() {
           </div>
 
           {error && <p className="text-sm text-danger mb-2">{error}</p>}
+          <p className="text-[11px] text-gray-400 -mt-1">* Champs obligatoires</p>
 
           <button
             type="submit"

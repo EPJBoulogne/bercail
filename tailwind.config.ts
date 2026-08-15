@@ -1,5 +1,4 @@
 import type { Config } from "tailwindcss";
-
 const config: Config = {
   content: [
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
@@ -18,6 +17,10 @@ const config: Config = {
         success: "#1F9D67",
         danger: "#D64545",
         warning: "#C98A1F",
+        blue: "#3D7DCB",
+        violet: "#8B5FC7",
+        teal: "#1B8A93",
+        fuchsia: "#B4548A",
       },
       fontFamily: {
         display: ["Space Grotesk", "sans-serif"],

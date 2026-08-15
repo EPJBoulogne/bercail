@@ -21,7 +21,17 @@ export default async function DepartmentDetailPage({
     .select("system_role")
     .eq("id", userId)
     .single();
-  if (me?.system_role !== "admin") redirect("/");
+  const isAdmin = me?.system_role === "admin";
+
+  const { data: myMembership } = await supabase
+    .from("department_members")
+    .select("is_manager")
+    .eq("department_id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  const canManage = isAdmin || myMembership?.is_manager === true;
+
+  if (!canManage) redirect("/");
 
   const { data: department } = await supabase
     .from("departments")
@@ -32,45 +42,50 @@ export default async function DepartmentDetailPage({
 
   const { data: memberRows } = await supabase
     .from("department_members")
-    .select("user_id, profiles(id, name, system_role)")
+    .select("user_id, is_manager, profiles(id, name)")
     .eq("department_id", id);
   const members = (memberRows ?? [])
     .map((m: any) => ({
       id: m.profiles?.id,
       name: m.profiles?.name,
-      role: m.profiles?.system_role,
+      isManager: m.is_manager,
     }))
     .filter((m) => m.id);
 
   const { data: roleRows } = await supabase
     .from("department_roles")
-    .select("id, title, person_id, profiles(name)")
+    .select("id, title")
     .eq("department_id", id);
-  const roles = (roleRows ?? []).map((r: any) => ({
-    id: r.id,
-    title: r.title,
-    personName: r.profiles?.name ?? null,
-  }));
+  const roles = roleRows ?? [];
 
   const { data: allProfiles } = await supabase
     .from("profiles")
     .select("id, name")
+    .eq("status", "active")
     .order("name");
 
   return (
     <div className="p-6 md:p-8">
-      <Breadcrumb
-        items={[
-          { label: "Tableau de bord", href: "/" },
-          { label: "Départements", href: "/admin/departments" },
-          { label: department.name },
-        ]}
-      />
-      <Link href="/admin/departments" className="text-sm text-gray-500 mb-4 inline-block">
-        ‹ Retour aux départements
+        <Breadcrumb
+      items={
+        isAdmin
+          ? [
+              { label: "Tableau de bord", href: "/" },
+              { label: "Administration", href: "/admin" },
+              { label: "Départements", href: "/admin/departments" },
+              { label: department.name },
+            ]
+          : [
+              { label: "Tableau de bord", href: "/" },
+              { label: "Administration", href: "/admin" },
+              { label: department.name },
+            ]
+      }
+    />
+     <Link href={isAdmin ? "/admin/departments" : "/admin"} className="text-sm text-gray-500 mb-4 inline-block">
+      ‹ Retour
       </Link>
       <h1 className="font-display text-xl font-semibold mb-6">{department.name}</h1>
-
       <DepartmentDetailSection
         departmentId={department.id}
         name={department.name}
@@ -79,6 +94,8 @@ export default async function DepartmentDetailPage({
         members={members as any}
         roles={roles}
         allProfiles={allProfiles ?? []}
+        isAdmin={isAdmin}
+        canManage={canManage}
       />
     </div>
   );

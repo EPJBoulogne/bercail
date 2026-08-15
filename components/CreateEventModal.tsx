@@ -155,7 +155,7 @@ export function CreateEventModal({
                 <form action={handleSubmit} className="space-y-3">
                   <div>
                     <label className="block text-xs uppercase text-gray-500 mb-1">
-                      Titre
+                      Titre <span className="text-danger">*</span>
                     </label>
                     <input
                       name="title"
@@ -167,7 +167,7 @@ export function CreateEventModal({
                   </div>
                   <div>
                     <label className="block text-xs uppercase text-gray-500 mb-1">
-                      Date
+                      Date <span className="text-danger">*</span>
                     </label>
                     <input
                       name="date"

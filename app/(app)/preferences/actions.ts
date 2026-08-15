@@ -81,3 +81,18 @@ export async function updateNashvilleMode(mode: "chords" | "nashville") {
   if (error) throw new Error(error.message);
   revalidatePath("/preferences");
 }
+
+export async function updateNotifyOnInvite(enabled: boolean) {
+  const supabase = await createClient();
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) throw new Error("Non connecté.");
+  const userId = claimsData.claims.sub as string;
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ notify_on_invite: enabled })
+    .eq("id", userId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/preferences");
+}

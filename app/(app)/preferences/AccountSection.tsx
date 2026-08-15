@@ -94,7 +94,7 @@ export function AccountSection({
       <div className="space-y-4">
         <div>
           <label className="block text-xs uppercase text-gray-500 mb-1">
-            Nom complet
+            Nom complet <span className="text-danger">*</span>
           </label>
           <input
             name="name"

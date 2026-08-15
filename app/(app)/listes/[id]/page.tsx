@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { SetlistItemsEditor } from "../SetlistItemsEditor";
 import { SetlistInfoSection } from "@/components/SetlistInfoSection";
 import { GenerateLyricsButton } from "@/components/GenerateLyricsButton";
+import { Breadcrumb } from "@/components/Breadcrumb";
 
 export default async function SetlistDetailPage({
   params,
@@ -17,7 +18,8 @@ export default async function SetlistDetailPage({
   if (claimsError || !claimsData) redirect("/login");
   const userId = claimsData.claims.sub as string;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
   const [{ data: setlist }, { data: items }, { data: allSongs }, { data: me }, { data: events }, { data: worshipDepts }] =
     await Promise.all([
@@ -60,9 +62,6 @@ export default async function SetlistDetailPage({
     lyrics: i.songs?.lyrics ?? null,
   }));
 
-  // Si l'événement actuel de la liste n'est plus dans la liste des
-  // événements futurs (déjà passé), on l'ajoute quand même aux options
-  // pour ne pas le faire disparaître du formulaire d'édition.
   const eventOptions =
     event && !(events ?? []).some((e) => e.id === event.id)
       ? [{ id: event.id, title: event.title, date: event.date }, ...(events ?? [])]
@@ -70,6 +69,13 @@ export default async function SetlistDetailPage({
 
   return (
     <div className="p-6 md:p-8 max-w-xl">
+      <Breadcrumb
+        items={[
+          { label: "Tableau de bord", href: "/" },
+          { label: "Listes", href: "/listes" },
+          { label: setlist.name },
+        ]}
+      />
       <Link href="/listes" className="text-sm text-gray-500 mb-4 inline-block">
         ‹ Retour aux listes
       </Link>

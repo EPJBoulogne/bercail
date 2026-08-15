@@ -119,6 +119,10 @@ export default async function CalendrierPage({
     success: "bg-success",
     warning: "bg-warning",
     danger: "bg-danger",
+    blue: "bg-blue",
+    violet: "bg-violet",
+    teal: "bg-teal",
+    fuchsia: "bg-fuchsia",
   };
 
   return (

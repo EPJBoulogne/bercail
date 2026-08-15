@@ -50,7 +50,7 @@ export function CreateSongModal() {
             <form action={handleSubmit} className="space-y-3">
               <div>
                 <label className="block text-xs uppercase text-gray-500 mb-1">
-                  Titre
+                  Titre <span className="text-danger">*</span>
                 </label>
                 <input
                   name="title"

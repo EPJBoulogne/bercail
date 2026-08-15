@@ -24,9 +24,6 @@ export async function createEvent(formData: FormData) {
   const recurGroup = recurrence !== "none" ? crypto.randomUUID() : null;
   let current = new Date(`${date}T00:00:00`);
   for (let i = 0; i < count; i++) {
-    // Construit la date à partir des composantes locales, jamais via
-    // toISOString() : celui-ci convertit en UTC et décale d'un jour
-    // en arrière pour tout fuseau à l'est de Greenwich.
     const iso = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, "0")}-${String(current.getDate()).padStart(2, "0")}`;
     const { data: event, error: eventError } = await supabase
       .from("events")
@@ -58,6 +55,14 @@ export async function createEvent(formData: FormData) {
       }));
       const { error: assignError } = await supabase.from("event_assignments").insert(rows);
       if (assignError) throw new Error(assignError.message);
+
+      // Un seul email par personne, uniquement pour la première
+      // occurrence — éviter 10 emails identiques sur une série.
+      if (i === 0) {
+        for (const userId of inviteeIds) {
+          await sendInviteEmail(userId, title, event.id);
+        }
+      }
     }
     if (recurrence === "none") break;
     current.setDate(current.getDate() + stepDays[recurrence]);
@@ -95,15 +100,55 @@ export async function proposeSelf(formData: FormData) {
   revalidatePath("/");
 }
 
+async function sendInviteEmail(userId: string, eventTitle: string, eventId: string) {
+  const supabase = await createClient();
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("name, email, notify_on_invite")
+    .eq("id", userId)
+    .single();
+
+  if (!profile?.notify_on_invite || !profile.email) return;
+
+  const eventUrl = `https://bercail.eglise-ccpj.fr/calendrier/${eventId}`;
+
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: "Bercail <notifications@bercail-mail.eglise-ccpj.fr>",
+        to: profile.email,
+        subject: `Invitation : ${eventTitle}`,
+        html: `<p>Bonjour ${profile.name ?? ""},</p><p>Vous avez été invité(e) à l'événement <strong>${eventTitle}</strong>.</p><p><a href="${eventUrl}">Voir l'événement et répondre</a></p>`,
+      }),
+    });
+    if (!res.ok) {
+      console.error("Échec envoi Resend:", res.status, await res.text());
+    }
+  } catch (e) {
+    console.error("Erreur réseau Resend:", e);
+  }
+}
+
 export async function inviteMember(formData: FormData) {
   const supabase = await createClient();
   const eventId = formData.get("eventId") as string;
   const userId = formData.get("userId") as string;
   if (!userId) return;
+
+  const { data: event } = await supabase.from("events").select("title").eq("id", eventId).single();
+
   const { error } = await supabase
     .from("event_assignments")
     .insert({ event_id: eventId, user_id: userId, status: "invited" });
   if (error) throw new Error(error.message);
+
+  if (event) await sendInviteEmail(userId, event.title, eventId);
+
   revalidatePath("/calendrier");
   revalidatePath("/");
 }

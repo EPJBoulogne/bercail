@@ -134,7 +134,9 @@ export function SetlistInfoSection({
     <form action={handleSubmit} className="bg-white border border-gray-200 rounded-lg p-4 mb-4">
       <div className="space-y-3 mb-3">
         <div>
-          <label className="block text-xs uppercase text-gray-500 mb-1">Nom</label>
+          <label className="block text-xs uppercase text-gray-500 mb-1">
+            Nom <span className="text-danger">*</span>
+          </label>
           <input
             name="name"
             defaultValue={name}
@@ -161,7 +163,7 @@ export function SetlistInfoSection({
         {!formEventId && (
           <div>
             <label className="block text-xs uppercase text-gray-500 mb-1">
-              Date (requise sans événement)
+              Date {!formEventId && <span className="text-danger">*</span>} (requise sans événement)
             </label>
             <input
               type="date"
