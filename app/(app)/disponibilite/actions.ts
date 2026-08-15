@@ -22,9 +22,8 @@ export async function addUnavailability(formData: FormData) {
   revalidatePath("/disponibilite");
 }
 
-export async function deleteUnavailability(formData: FormData) {
+export async function deleteUnavailability(id: string) {
   const supabase = await createClient();
-  const id = formData.get("id") as string;
   const { error } = await supabase.from("unavailability").delete().eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath("/disponibilite");
