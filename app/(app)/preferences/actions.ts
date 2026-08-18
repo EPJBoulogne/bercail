@@ -96,3 +96,29 @@ export async function updateNotifyOnInvite(enabled: boolean) {
   if (error) throw new Error(error.message);
   revalidatePath("/preferences");
 }
+
+export async function updateReminderTimings(timings: {
+  remindDayBefore: boolean;
+  remind2DaysBefore: boolean;
+  remindWeekBefore: boolean;
+}) {
+  const supabase = await createClient();
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) throw new Error("Non connecté.");
+  const userId = claimsData.claims.sub as string;
+
+  const anySelected =
+    timings.remindDayBefore || timings.remind2DaysBefore || timings.remindWeekBefore;
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      remind_day_before: timings.remindDayBefore,
+      remind_2days_before: timings.remind2DaysBefore,
+      remind_week_before: timings.remindWeekBefore,
+      reminders_enabled: anySelected,
+    })
+    .eq("id", userId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/preferences");
+}

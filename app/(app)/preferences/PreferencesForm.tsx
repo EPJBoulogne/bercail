@@ -1,8 +1,15 @@
 "use client";
 
 import { useState, useTransition, useRef } from "react";
-import { updateReminders, updateDefaultDepartment, updateNashvilleMode, updateNotifyOnInvite } from "./actions";
+import {
+  updateReminders,
+  updateDefaultDepartment,
+  updateNashvilleMode,
+  updateNotifyOnInvite,
+  updateReminderTimings,
+} from "./actions";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
+import { TogglePills } from "@/components/TogglePills";
 
 type Department = { id: string; name: string; color: string };
 
@@ -16,7 +23,6 @@ const badgeClasses: Record<string, string> = {
   teal: "bg-teal/10 text-teal",
   fuchsia: "bg-fuchsia/10 text-fuchsia",
 };
-
 const dotClasses: Record<string, string> = {
   accent: "bg-accent",
   success: "bg-success",
@@ -28,8 +34,17 @@ const dotClasses: Record<string, string> = {
   fuchsia: "bg-fuchsia",
 };
 
+const REMINDER_OPTIONS = [
+  { id: "day", label: "La veille" },
+  { id: "2days", label: "2 jours avant" },
+  { id: "week", label: "1 semaine avant" },
+];
+
 export function PreferencesForm({
   remindersEnabled,
+  remindDayBefore,
+  remind2DaysBefore,
+  remindWeekBefore,
   notifyOnInvite,
   defaultDepartmentId,
   departments,
@@ -38,6 +53,9 @@ export function PreferencesForm({
   nashvilleDisplayMode,
 }: {
   remindersEnabled: boolean;
+  remindDayBefore: boolean;
+  remind2DaysBefore: boolean;
+  remindWeekBefore: boolean;
   notifyOnInvite: boolean;
   defaultDepartmentId: string | null;
   departments: Department[];
@@ -51,22 +69,54 @@ export function PreferencesForm({
   const [savedField, setSavedField] = useState<string | null>(null);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const [remindersOn, setRemindersOn] = useState(remindersEnabled);
+  const [selectedTimings, setSelectedTimings] = useState<string[]>(
+    [
+      remindDayBefore ? "day" : null,
+      remind2DaysBefore ? "2days" : null,
+      remindWeekBefore ? "week" : null,
+    ].filter((v): v is string => v !== null)
+  );
+
   function flashSaved(field: string) {
     setSavedField(field);
     if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
     savedTimerRef.current = setTimeout(() => setSavedField(null), 2000);
   }
 
-  function handleRemindersChange(checked: boolean) {
+  function saveTimings(next: string[]) {
     setError(null);
     startTransition(async () => {
       try {
-        await updateReminders(checked);
+        await updateReminderTimings({
+          remindDayBefore: next.includes("day"),
+          remind2DaysBefore: next.includes("2days"),
+          remindWeekBefore: next.includes("week"),
+        });
         flashSaved("reminders");
       } catch (e: any) {
         setError(e.message ?? "Une erreur est survenue.");
       }
     });
+  }
+
+  function handleTimingsChange(next: string[]) {
+    setSelectedTimings(next);
+    setRemindersOn(next.length > 0);
+    saveTimings(next);
+  }
+
+  function handleRemindersToggle(checked: boolean) {
+    setRemindersOn(checked);
+    if (checked) {
+      // Réactiver sans rien avoir coché retombe sur "la veille" par défaut.
+      const next = selectedTimings.length > 0 ? selectedTimings : ["day"];
+      setSelectedTimings(next);
+      saveTimings(next);
+    } else {
+      setSelectedTimings([]);
+      saveTimings([]);
+    }
   }
 
   function handleNotifyOnInviteChange(checked: boolean) {
@@ -190,11 +240,26 @@ export function PreferencesForm({
       <div className={isWorshipMember ? "mb-4" : ""}>
         <ToggleSwitch
           name="remindersEnabled"
-          defaultChecked={false}
-          disabled
+          defaultChecked={remindersOn}
           label="Rappel avant mes événements"
-          description="Bientôt disponible"
+          onChange={handleRemindersToggle}
         />
+        {remindersOn && (
+          <div className="bg-gold-soft rounded-md p-2.5 mt-2.5">
+            <p className="text-[10.5px] text-gold-dark mb-2">
+              Quand ? (plusieurs choix possibles)
+            </p>
+            <TogglePills
+              options={REMINDER_OPTIONS}
+              value={selectedTimings}
+              onChange={handleTimingsChange}
+              layout="grid"
+            />
+          </div>
+        )}
+        {savedField === "reminders" && (
+          <span className="text-[10px] text-success block mt-1.5">✓ Enregistré</span>
+        )}
       </div>
       {isWorshipMember && (
         <div>

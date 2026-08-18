@@ -34,10 +34,12 @@ type Assignment = {
   status: string;
 };
 type DepartmentTag = { name: string; color: string };
+type RecurrenceInfo = { remainingCount: number; label: string | null };
 
 export function EventCard({
   event,
   currentUserId,
+  recurrenceInfo,
 }: {
   event: {
     id: string;
@@ -47,6 +49,7 @@ export function EventCard({
     event_assignments: Assignment[];
   };
   currentUserId: string;
+  recurrenceInfo?: RecurrenceInfo;
 }) {
   const [pending, startTransition] = useTransition();
   const myAssignment = event.event_assignments.find((a) => a.user_id === currentUserId);
@@ -82,6 +85,13 @@ export function EventCard({
           <p className="text-xs text-gray-400 mt-0.5 ml-3.5">
             {event.date} · {confirmedCount} confirmé{confirmedCount > 1 ? "s" : ""}
           </p>
+          {recurrenceInfo && (
+            <p className="text-[11px] text-gray-400 mt-0.5 ml-3.5">
+              ↻ {recurrenceInfo.label ?? "Récurrent"} · {recurrenceInfo.remainingCount} date
+              {recurrenceInfo.remainingCount > 1 ? "s" : ""} prévue
+              {recurrenceInfo.remainingCount > 1 ? "s" : ""}
+            </p>
+          )}
         </div>
         <span className="text-gray-300 flex-shrink-0">›</span>
       </Link>

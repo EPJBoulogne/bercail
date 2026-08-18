@@ -32,11 +32,11 @@ export async function createEvent(formData: FormData) {
         date: iso,
         department_id: departmentIds[0],
         recur_group: recurGroup,
+        recurrence: recurrence !== "none" ? recurrence : null,
       })
       .select("id")
       .single();
     if (eventError) throw new Error(eventError.message);
-
     const departmentRows = departmentIds.map((departmentId) => ({
       event_id: event.id,
       department_id: departmentId,
@@ -45,7 +45,6 @@ export async function createEvent(formData: FormData) {
       .from("event_departments")
       .insert(departmentRows);
     if (deptError) throw new Error(deptError.message);
-
     if (inviteeIds.length > 0) {
       const rows = inviteeIds.map((userId) => ({
         event_id: event.id,
@@ -55,7 +54,6 @@ export async function createEvent(formData: FormData) {
       }));
       const { error: assignError } = await supabase.from("event_assignments").insert(rows);
       if (assignError) throw new Error(assignError.message);
-
       // Un seul email par personne, uniquement pour la première
       // occurrence — éviter 10 emails identiques sur une série.
       if (i === 0) {
@@ -87,11 +85,9 @@ export async function respondToAssignment(formData: FormData) {
 export async function proposeSelf(formData: FormData) {
   const supabase = await createClient();
   const eventId = formData.get("eventId") as string;
-
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   if (claimsError || !claimsData) throw new Error("Non connecté.");
   const userId = claimsData.claims.sub as string;
-
   const { error } = await supabase
     .from("event_assignments")
     .insert({ event_id: eventId, user_id: userId, status: "proposed" });
@@ -107,11 +103,8 @@ async function sendInviteEmail(userId: string, eventTitle: string, eventId: stri
     .select("name, email, notify_on_invite")
     .eq("id", userId)
     .single();
-
   if (!profile?.notify_on_invite || !profile.email) return;
-
   const eventUrl = `https://bercail.eglise-ccpj.fr/calendrier/${eventId}`;
-
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -139,16 +132,12 @@ export async function inviteMember(formData: FormData) {
   const eventId = formData.get("eventId") as string;
   const userId = formData.get("userId") as string;
   if (!userId) return;
-
   const { data: event } = await supabase.from("events").select("title").eq("id", eventId).single();
-
   const { error } = await supabase
     .from("event_assignments")
     .insert({ event_id: eventId, user_id: userId, status: "invited" });
   if (error) throw new Error(error.message);
-
   if (event) await sendInviteEmail(userId, event.title, eventId);
-
   revalidatePath("/calendrier");
   revalidatePath("/");
 }
@@ -172,24 +161,19 @@ async function resolveScopeEventIds(
   scope: "this" | "following" | "all"
 ): Promise<string[]> {
   if (scope === "this") return [eventId];
-
   const { data: current } = await supabase
     .from("events")
     .select("recur_group, date")
     .eq("id", eventId)
     .single();
-
   if (!current?.recur_group) return [eventId];
-
   let query = supabase
     .from("events")
     .select("id")
     .eq("recur_group", current.recur_group);
-
   if (scope === "following") {
     query = query.gte("date", current.date);
   }
-
   const { data: rows } = await query;
   return (rows ?? []).map((r: any) => r.id);
 }
@@ -200,33 +184,25 @@ export async function updateEvent(
   formData: FormData
 ) {
   const supabase = await createClient();
-
   const title = formData.get("title") as string;
   const date = (formData.get("date") as string) || null;
   const departmentIds = formData.getAll("departmentIds") as string[];
   if (!title || departmentIds.length === 0) {
     throw new Error("Titre et au moins un département requis.");
   }
-
   const eventIds = await resolveScopeEventIds(supabase, eventId, scope);
-
   const updatePayload: { title: string; date?: string } = { title };
   if (scope === "this" && date) updatePayload.date = date;
-
   const { error: updateError } = await supabase
     .from("events")
     .update(updatePayload)
     .in("id", eventIds);
   if (updateError) throw new Error(updateError.message);
-
-  // Remplace entièrement les départements liés, pour chaque événement
-  // concerné par la portée choisie.
   const { error: deleteDeptError } = await supabase
     .from("event_departments")
     .delete()
     .in("event_id", eventIds);
   if (deleteDeptError) throw new Error(deleteDeptError.message);
-
   const departmentRows = eventIds.flatMap((id) =>
     departmentIds.map((departmentId) => ({ event_id: id, department_id: departmentId }))
   );
@@ -234,7 +210,6 @@ export async function updateEvent(
     .from("event_departments")
     .insert(departmentRows);
   if (insertDeptError) throw new Error(insertDeptError.message);
-
   revalidatePath("/calendrier");
   revalidatePath(`/calendrier/${eventId}`);
   revalidatePath("/");
@@ -242,24 +217,16 @@ export async function updateEvent(
 
 export async function deleteEvent(eventId: string, scope: "this" | "following" | "all") {
   const supabase = await createClient();
-
   const eventIds = await resolveScopeEventIds(supabase, eventId, scope);
-
-  // Recopie la date sur les listes rattachées AVANT suppression, pour
-  // que la contrainte setlists_event_or_date_check reste satisfaite
-  // une fois event_id passé à null par la clé étrangère.
   const { data: eventsToDelete } = await supabase
     .from("events")
     .select("id, date")
     .in("id", eventIds);
-
   for (const ev of eventsToDelete ?? []) {
     await supabase.from("setlists").update({ date: ev.date }).eq("event_id", ev.id);
   }
-
   const { error } = await supabase.from("events").delete().in("id", eventIds);
   if (error) throw new Error(error.message);
-
   revalidatePath("/calendrier");
   revalidatePath("/");
   redirect("/calendrier");
