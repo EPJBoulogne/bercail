@@ -13,6 +13,7 @@ import {
 import { colorClasses, statusLabel, statusClass } from "../EventCard";
 import { TogglePills } from "@/components/TogglePills";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/RecurrenceScopeDialog";
+import { useCloseOnBack } from "@/lib/useCloseOnBack";
 
 type Assignment = {
   id: string;
@@ -59,6 +60,11 @@ export function EventDetailSection({
   const [scopeAction, setScopeAction] = useState<"edit" | "delete" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  
+  useCloseOnBack(editing, () => setEditing(false));
+  useCloseOnBack(confirmingDelete, () => setConfirmingDelete(false));
+  useCloseOnBack(removingId !== null, () => setRemovingId(null));
+  useCloseOnBack(scopeAction !== null, () => setScopeAction(null));
 
   const [formTitle, setFormTitle] = useState(title);
   const [formDate, setFormDate] = useState(date);

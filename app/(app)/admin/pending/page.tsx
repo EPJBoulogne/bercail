@@ -24,7 +24,7 @@ export default async function PendingUsersPage() {
 
   const { data: departments } = await supabase
     .from("departments")
-    .select("id, name")
+    .select("id, name, color")
     .order("name");
 
   return (

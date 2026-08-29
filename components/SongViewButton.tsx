@@ -5,6 +5,7 @@ import { ChordProView } from "@/components/ChordProView";
 import { updateReferenceUrl, updateNashvilleRoot, updateNashvilleDisplayMode } from "@/app/(app)/repertoire/actions";
 import { MusicIcon, PlayIcon, PauseIcon } from "@/components/NavIcons";
 import { resolveKey, extractOrderedChords } from "@/lib/nashville";
+import { useCloseOnBack } from "@/lib/useCloseOnBack";
 
 function extractYoutubeId(url: string): string | null {
   const match = url.match(
@@ -50,6 +51,7 @@ export function SongViewButton({
   preferredMode?: "chords" | "nashville";
 }) {
   const [open, setOpen] = useState(false);
+  useCloseOnBack(open, () => setOpen(false));
   const [expanded, setExpanded] = useState(false);
   const [editingLink, setEditingLink] = useState(false);
   const [linkValue, setLinkValue] = useState(referenceUrl ?? "");

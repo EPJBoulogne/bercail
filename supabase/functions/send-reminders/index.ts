@@ -1,8 +1,17 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import webpush from "npm:web-push@3";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY")!;
+const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY")!;
+const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY")!;
+
+webpush.setVapidDetails(
+  "mailto:contact@eglisedupointdujour.fr", // même adresse que côté Next.js
+  VAPID_PUBLIC_KEY,
+  VAPID_PRIVATE_KEY
+);
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
@@ -40,6 +49,29 @@ async function sendReminderEmail(email: string, name: string, eventTitle: string
   }
 }
 
+async function sendReminderPush(userId: string, eventTitle: string, eventId: string, label: string) {
+  const { data: subs } = await supabase
+    .from("push_subscriptions")
+    .select("id, endpoint, p256dh, auth")
+    .eq("user_id", userId);
+  for (const sub of subs ?? []) {
+    try {
+      await webpush.sendNotification(
+        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        JSON.stringify({
+          title: "Bercail",
+          body: `Rappel : ${eventTitle}, ${label}`,
+          url: `/calendrier/${eventId}`,
+        })
+      );
+    } catch (e: any) {
+      if (e.statusCode === 404 || e.statusCode === 410) {
+        await supabase.from("push_subscriptions").delete().eq("id", sub.id);
+      }
+    }
+  }
+}
+
 Deno.serve(async () => {
   const results: string[] = [];
 
@@ -48,7 +80,11 @@ Deno.serve(async () => {
 
     const { data: events, error: eventsError } = await supabase
       .from("events")
-      .select("id, title, event_assignments(user_id, status, profiles(name, email, " + column + "))")
+      .select(
+        "id, title, event_assignments(user_id, status, profiles(name, email, reminders_enabled, reminders_push_enabled, " +
+          column +
+          "))"
+      )
       .eq("date", targetDate);
 
     if (eventsError) {
@@ -60,28 +96,41 @@ Deno.serve(async () => {
       for (const assignment of (event as any).event_assignments ?? []) {
         if (assignment.status !== "accepted") continue;
         const profile = assignment.profiles;
-        if (!profile || !profile[column] || !profile.email) continue;
+        if (!profile || !profile[column]) continue;
+
+        const wantsEmail = Boolean(profile.reminders_enabled && profile.email);
+        const wantsPush = Boolean(profile.reminders_push_enabled);
+        if (!wantsEmail && !wantsPush) continue;
 
         // Insertion AVANT l'envoi : si un doublon existe déjà, la
-        // contrainte unique bloque ici, avant tout appel à Resend.
+        // contrainte unique bloque ici, avant tout appel à Resend/push.
         const { error: logError } = await supabase
           .from("reminder_log")
           .insert({ user_id: assignment.user_id, event_id: (event as any).id, timing });
 
         if (logError) {
-          // Code 23505 = violation de contrainte unique : déjà envoyé,
-          // pas une vraie erreur, on passe simplement au suivant.
           if (logError.code !== "23505") {
             results.push(`Erreur log (${timing}, event ${(event as any).id}): ${logError.message}`);
           }
           continue;
         }
 
-        try {
-          await sendReminderEmail(profile.email, profile.name, (event as any).title, (event as any).id, label);
-          results.push(`Envoyé : ${profile.email} — ${(event as any).title} (${timing})`);
-        } catch (e) {
-          results.push(`Échec envoi (${timing}, ${profile.email}): ${e}`);
+        if (wantsEmail) {
+          try {
+            await sendReminderEmail(profile.email, profile.name, (event as any).title, (event as any).id, label);
+            results.push(`Email envoyé : ${profile.email} — ${(event as any).title} (${timing})`);
+          } catch (e) {
+            results.push(`Échec email (${timing}, ${profile.email}): ${e}`);
+          }
+        }
+
+        if (wantsPush) {
+          try {
+            await sendReminderPush(assignment.user_id, (event as any).title, (event as any).id, label);
+            results.push(`Push envoyé : ${assignment.user_id} — ${(event as any).title} (${timing})`);
+          } catch (e) {
+            results.push(`Échec push (${timing}, ${assignment.user_id}): ${e}`);
+          }
         }
       }
     }

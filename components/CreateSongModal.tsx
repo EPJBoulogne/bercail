@@ -3,11 +3,13 @@
 import { useState, useTransition } from "react";
 import { createSong } from "@/app/(app)/repertoire/actions";
 import { ChordProView } from "@/components/ChordProView";
+import { useCloseOnBack } from "@/lib/useCloseOnBack";
 
 const keys = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 export function CreateSongModal() {
   const [open, setOpen] = useState(false);
+  useCloseOnBack(open, () => setOpen(false));
   const [chords, setChords] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();

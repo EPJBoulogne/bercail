@@ -3,6 +3,7 @@
 import { useState, useTransition, useMemo } from "react";
 import { createSetlist } from "@/app/(app)/listes/actions";
 import { normalizeSearch } from "@/lib/normalizeSearch";
+import { useCloseOnBack } from "@/lib/useCloseOnBack";
 
 type Song = { id: string; title: string; song_key: string | null; lyrics: string | null };
 type EventOption = { id: string; title: string; date: string };
@@ -20,6 +21,7 @@ export function CreateSetlistWizard({
   members: Member[];
 }) {
   const [open, setOpen] = useState(false);
+  useCloseOnBack(open, () => setOpen(false));
   const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState("");
   const [search, setSearch] = useState("");

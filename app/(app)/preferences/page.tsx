@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { AccountSection } from "./AccountSection";
 import { PreferencesForm } from "./PreferencesForm";
 import { SecuritySection } from "./SecuritySection";
+import { InstallPrompt } from "@/components/InstallPrompt";
 
 export default async function PreferencesPage({
   searchParams,
@@ -18,7 +19,7 @@ export default async function PreferencesPage({
   const { data: profile } = await supabase
     .from("profiles")
     .select(
-      "name, phone, system_role, reminders_enabled, remind_day_before, remind_2days_before, remind_week_before, notify_on_invite, default_department_id, nashville_display_mode"
+      "name, phone, system_role, reminders_enabled, reminders_push_enabled, remind_day_before, remind_2days_before, remind_week_before, notify_on_invite, notify_on_invite_push, default_department_id, nashville_display_mode"
     )
     .eq("id", userId)
     .single();
@@ -40,10 +41,14 @@ export default async function PreferencesPage({
       : "account";
   return (
     <div className="p-6 md:p-8">
+      <div className="mb-6 max-w-sm">
+        <InstallPrompt />
+      </div>
       <h1 className="font-display text-xl font-semibold mb-1">Mon compte</h1>
       <p className="text-sm text-gray-500 mb-6">
         Vos informations et vos réglages personnels.
       </p>
+      
       <div className="flex gap-2 mb-6">
         <Link
           href="/preferences?tab=account"
@@ -89,6 +94,8 @@ export default async function PreferencesPage({
           isManager={profile?.system_role === "dept_manager"}
           isWorshipMember={isWorshipMember}
           nashvilleDisplayMode={(profile?.nashville_display_mode as "chords" | "nashville") ?? "chords"}
+          remindersPushEnabled={profile?.reminders_push_enabled ?? false}
+          notifyOnInvitePush={profile?.notify_on_invite_push ?? false}
         />
       )}
       {tab === "security" && <SecuritySection email={userEmail ?? ""} />}

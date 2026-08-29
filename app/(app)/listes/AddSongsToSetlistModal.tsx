@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useTransition } from "react";
 import { normalizeSearch } from "@/lib/normalizeSearch";
+import { useCloseOnBack } from "@/lib/useCloseOnBack";
 
 type Song = { id: string; title: string; song_key: string | null; lyrics: string | null };
 
@@ -20,6 +21,7 @@ export function AddSongsToSetlistModal({
   onClose: () => void;
   onAdd: (songIds: string[]) => Promise<void>;
 }) {
+  useCloseOnBack(open, onClose);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();

@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { sendPushToUser } from "@/lib/push";
 
 export async function createEvent(formData: FormData) {
   const supabase = await createClient();
@@ -100,30 +101,45 @@ async function sendInviteEmail(userId: string, eventTitle: string, eventId: stri
   const supabase = await createClient();
   const { data: profile } = await supabase
     .from("profiles")
-    .select("name, email, notify_on_invite")
+    .select("name, email, notify_on_invite, notify_on_invite_push")
     .eq("id", userId)
     .single();
-  if (!profile?.notify_on_invite || !profile.email) return;
+  if (!profile) return;
   const eventUrl = `https://bercail.eglise-ccpj.fr/calendrier/${eventId}`;
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: "Bercail <notifications@bercail-mail.eglise-ccpj.fr>",
-        to: profile.email,
-        subject: `Invitation : ${eventTitle}`,
-        html: `<p>Bonjour ${profile.name ?? ""},</p><p>Vous avez été invité(e) à l'événement <strong>${eventTitle}</strong>.</p><p><a href="${eventUrl}">Voir l'événement et répondre</a></p>`,
-      }),
-    });
-    if (!res.ok) {
-      console.error("Échec envoi Resend:", res.status, await res.text());
+
+  if (profile.notify_on_invite && profile.email) {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: "Bercail <notifications@bercail-mail.eglise-ccpj.fr>",
+          to: profile.email,
+          subject: `Invitation : ${eventTitle}`,
+          html: `<p>Bonjour ${profile.name ?? ""},</p><p>Vous avez été invité(e) à l'événement <strong>${eventTitle}</strong>.</p><p><a href="${eventUrl}">Voir l'événement et répondre</a></p>`,
+        }),
+      });
+      if (!res.ok) {
+        console.error("Échec envoi Resend:", res.status, await res.text());
+      }
+    } catch (e) {
+      console.error("Erreur réseau Resend:", e);
     }
-  } catch (e) {
-    console.error("Erreur réseau Resend:", e);
+  }
+
+  if (profile.notify_on_invite_push) {
+    try {
+      await sendPushToUser(userId, {
+        title: "Bercail",
+        body: `Vous avez été invité(e) à « ${eventTitle} »`,
+        url: `/calendrier/${eventId}`,
+      });
+    } catch (e) {
+      console.error("Erreur envoi push:", e);
+    }
   }
 }
 

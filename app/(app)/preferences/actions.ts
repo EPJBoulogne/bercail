@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { sendPushToUser } from "@/lib/push";
 
 export async function updateAccount(formData: FormData) {
   const supabase = await createClient();
@@ -21,11 +22,6 @@ export async function updateAccount(formData: FormData) {
     .eq("id", userId);
   if (profileError) throw new Error(profileError.message);
 
-  // Un changement d'email passe par le flux sécurisé de Supabase : un
-  // email de confirmation part vers la NOUVELLE adresse, et le
-  // changement ne devient effectif qu'une fois ce lien cliqué. La copie
-  // dans profiles.email n'est mise à jour qu'à ce moment-là (voir
-  // /auth/callback), pas immédiatement ici.
   let emailChangeRequested = false;
   if (email && email !== currentEmail) {
     const { error: emailError } = await supabase.auth.updateUser({ email });
@@ -47,6 +43,21 @@ export async function updateReminders(enabled: boolean) {
   const { error } = await supabase
     .from("profiles")
     .update({ reminders_enabled: enabled })
+    .eq("id", userId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/preferences");
+}
+
+export async function updateRemindersPush(enabled: boolean) {
+  const supabase = await createClient();
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) throw new Error("Non connecté.");
+  const userId = claimsData.claims.sub as string;
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ reminders_push_enabled: enabled })
     .eq("id", userId);
   if (error) throw new Error(error.message);
   revalidatePath("/preferences");
@@ -97,6 +108,21 @@ export async function updateNotifyOnInvite(enabled: boolean) {
   revalidatePath("/preferences");
 }
 
+export async function updateNotifyOnInvitePush(enabled: boolean) {
+  const supabase = await createClient();
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) throw new Error("Non connecté.");
+  const userId = claimsData.claims.sub as string;
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ notify_on_invite_push: enabled })
+    .eq("id", userId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/preferences");
+}
+
 export async function updateReminderTimings(timings: {
   remindDayBefore: boolean;
   remind2DaysBefore: boolean;
@@ -107,18 +133,62 @@ export async function updateReminderTimings(timings: {
   if (claimsError || !claimsData) throw new Error("Non connecté.");
   const userId = claimsData.claims.sub as string;
 
-  const anySelected =
-    timings.remindDayBefore || timings.remind2DaysBefore || timings.remindWeekBefore;
-
   const { error } = await supabase
     .from("profiles")
     .update({
       remind_day_before: timings.remindDayBefore,
       remind_2days_before: timings.remind2DaysBefore,
       remind_week_before: timings.remindWeekBefore,
-      reminders_enabled: anySelected,
     })
     .eq("id", userId);
   if (error) throw new Error(error.message);
   revalidatePath("/preferences");
+}
+
+export async function savePushSubscription(subscription: {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}) {
+  const supabase = await createClient();
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) throw new Error("Non connecté.");
+  const userId = claimsData.claims.sub as string;
+
+  const { error } = await supabase.from("push_subscriptions").upsert(
+    {
+      user_id: userId,
+      endpoint: subscription.endpoint,
+      p256dh: subscription.keys.p256dh,
+      auth: subscription.keys.auth,
+    },
+    { onConflict: "endpoint" }
+  );
+  if (error) throw new Error(error.message);
+}
+
+export async function deletePushSubscription(endpoint: string) {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("push_subscriptions")
+    .delete()
+    .eq("endpoint", endpoint);
+  if (error) throw new Error(error.message);
+}
+
+export async function sendTestPush() {
+  const supabase = await createClient();
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) throw new Error("Non connecté.");
+  const userId = claimsData.claims.sub as string;
+
+  const result = await sendPushToUser(userId, {
+    title: "Bercail",
+    body: "Ceci est une notification de test.",
+    url: "/",
+  });
+
+  if (result.sent === 0) {
+    throw new Error("Aucun abonnement push actif trouvé pour cet appareil.");
+  }
+  return result;
 }

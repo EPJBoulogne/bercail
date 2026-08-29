@@ -4,6 +4,7 @@ import { useState, useTransition, useMemo } from "react";
 import { createEvent } from "@/app/(app)/calendrier/actions";
 import { TogglePills } from "@/components/TogglePills";
 import { PersonPicker } from "@/components/PersonPicker";
+import { useCloseOnBack } from "@/lib/useCloseOnBack";
 
 type Member = { id: string; name: string };
 type Role = { id: string; title: string };
@@ -32,6 +33,7 @@ export function CreateEventModal({
       : [];
 
   const [open, setOpen] = useState(startOpen);
+  useCloseOnBack(open, closeModal);
   const [view, setView] = useState<"form" | "participants">("form");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();

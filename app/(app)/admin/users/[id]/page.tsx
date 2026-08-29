@@ -41,7 +41,7 @@ export default async function UserDetailPage({
 
   const { data: departments } = await supabase
     .from("departments")
-    .select("id, name")
+    .select("id, name, color")
     .order("name");
 
   return (

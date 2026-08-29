@@ -3,13 +3,17 @@
 import { useState, useTransition, useRef } from "react";
 import {
   updateReminders,
+  updateRemindersPush,
   updateDefaultDepartment,
   updateNashvilleMode,
   updateNotifyOnInvite,
+  updateNotifyOnInvitePush,
   updateReminderTimings,
 } from "./actions";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { TogglePills } from "@/components/TogglePills";
+import { PushToggle } from "@/components/PushToggle";
+import { usePushDeviceStatus } from "@/lib/usePushDeviceStatus";
 
 type Department = { id: string; name: string; color: string };
 
@@ -42,10 +46,12 @@ const REMINDER_OPTIONS = [
 
 export function PreferencesForm({
   remindersEnabled,
+  remindersPushEnabled,
   remindDayBefore,
   remind2DaysBefore,
   remindWeekBefore,
   notifyOnInvite,
+  notifyOnInvitePush,
   defaultDepartmentId,
   departments,
   isManager,
@@ -53,10 +59,12 @@ export function PreferencesForm({
   nashvilleDisplayMode,
 }: {
   remindersEnabled: boolean;
+  remindersPushEnabled: boolean;
   remindDayBefore: boolean;
   remind2DaysBefore: boolean;
   remindWeekBefore: boolean;
   notifyOnInvite: boolean;
+  notifyOnInvitePush: boolean;
   defaultDepartmentId: string | null;
   departments: Department[];
   isManager: boolean;
@@ -68,8 +76,10 @@ export function PreferencesForm({
   const [error, setError] = useState<string | null>(null);
   const [savedField, setSavedField] = useState<string | null>(null);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { subscribed: pushDeviceSubscribed } = usePushDeviceStatus();
 
-  const [remindersOn, setRemindersOn] = useState(remindersEnabled);
+  const [remindersEmailOn, setRemindersEmailOn] = useState(remindersEnabled);
+  const [remindersPushOn, setRemindersPushOn] = useState(remindersPushEnabled);
   const [selectedTimings, setSelectedTimings] = useState<string[]>(
     [
       remindDayBefore ? "day" : null,
@@ -102,21 +112,43 @@ export function PreferencesForm({
 
   function handleTimingsChange(next: string[]) {
     setSelectedTimings(next);
-    setRemindersOn(next.length > 0);
     saveTimings(next);
   }
 
-  function handleRemindersToggle(checked: boolean) {
-    setRemindersOn(checked);
-    if (checked) {
-      // Réactiver sans rien avoir coché retombe sur "la veille" par défaut.
-      const next = selectedTimings.length > 0 ? selectedTimings : ["day"];
+  function ensureDefaultTiming() {
+    if (selectedTimings.length === 0) {
+      const next = ["day"];
       setSelectedTimings(next);
       saveTimings(next);
-    } else {
-      setSelectedTimings([]);
-      saveTimings([]);
     }
+  }
+
+  function handleRemindersEmailToggle(checked: boolean) {
+    setRemindersEmailOn(checked);
+    setError(null);
+    if (checked) ensureDefaultTiming();
+    startTransition(async () => {
+      try {
+        await updateReminders(checked);
+        flashSaved("remindersEmail");
+      } catch (e: any) {
+        setError(e.message ?? "Une erreur est survenue.");
+      }
+    });
+  }
+
+  function handleRemindersPushToggle(checked: boolean) {
+    setRemindersPushOn(checked);
+    setError(null);
+    if (checked) ensureDefaultTiming();
+    startTransition(async () => {
+      try {
+        await updateRemindersPush(checked);
+        flashSaved("remindersPush");
+      } catch (e: any) {
+        setError(e.message ?? "Une erreur est survenue.");
+      }
+    });
   }
 
   function handleNotifyOnInviteChange(checked: boolean) {
@@ -125,6 +157,18 @@ export function PreferencesForm({
       try {
         await updateNotifyOnInvite(checked);
         flashSaved("notifyOnInvite");
+      } catch (e: any) {
+        setError(e.message ?? "Une erreur est survenue.");
+      }
+    });
+  }
+
+  function handleNotifyOnInvitePushChange(checked: boolean) {
+    setError(null);
+    startTransition(async () => {
+      try {
+        await updateNotifyOnInvitePush(checked);
+        flashSaved("notifyOnInvitePush");
       } catch (e: any) {
         setError(e.message ?? "Une erreur est survenue.");
       }
@@ -158,7 +202,7 @@ export function PreferencesForm({
 
   return (
     <div className="bg-white border border-gray-200 rounded-lg p-4 max-w-sm">
-      <p className="text-[10px] uppercase text-gray-300 tracking-wide mb-2.5">
+      <p className="text-xs font-semibold uppercase tracking-wide text-gray-600 mb-3">
         Où je me situe
       </p>
       {departments.length > 0 && (
@@ -220,31 +264,60 @@ export function PreferencesForm({
           </p>
         )}
       </div>
+
       <div className="h-px bg-gray-100 my-4" />
-      <p className="text-[10px] uppercase text-gray-300 tracking-wide mb-2.5">
-        Notifications par email
+      <p className="text-xs font-semibold uppercase tracking-wide text-gray-600 mb-3">
+        Notifications
       </p>
+
+      <div className="mb-4">
+        <PushToggle />
+      </div>
+
+      <div className="h-px bg-gray-100 my-3" />
+
       <div className="mb-3">
-        <div className="flex items-center justify-between">
+        <p className="text-xs uppercase text-gray-500 mb-1.5">Invitation à un événement</p>
+        <div className="bg-gray-50 rounded-md p-2.5 flex flex-col gap-2">
           <ToggleSwitch
             name="notifyOnInvite"
             defaultChecked={notifyOnInvite}
-            label="Invitation à un événement"
+            label="Email"
             onChange={handleNotifyOnInviteChange}
           />
+          <ToggleSwitch
+            name="notifyOnInvitePush"
+            defaultChecked={notifyOnInvitePush}
+            disabled={!pushDeviceSubscribed}
+            label="Push"
+            description={!pushDeviceSubscribed ? "Activez d'abord le push ci-dessus" : undefined}
+            onChange={handleNotifyOnInvitePushChange}
+          />
         </div>
-        {savedField === "notifyOnInvite" && (
+        {(savedField === "notifyOnInvite" || savedField === "notifyOnInvitePush") && (
           <span className="text-[10px] text-success block mt-1">✓ Enregistré</span>
         )}
       </div>
+
       <div className={isWorshipMember ? "mb-4" : ""}>
-        <ToggleSwitch
-          name="remindersEnabled"
-          defaultChecked={remindersOn}
-          label="Rappel avant mes événements"
-          onChange={handleRemindersToggle}
-        />
-        {remindersOn && (
+        <p className="text-xs uppercase text-gray-500 mb-1.5">Rappel avant mes événements</p>
+        <div className="bg-gray-50 rounded-md p-2.5 flex flex-col gap-2">
+          <ToggleSwitch
+            name="remindersEnabled"
+            defaultChecked={remindersEmailOn}
+            label="Email"
+            onChange={handleRemindersEmailToggle}
+          />
+          <ToggleSwitch
+            name="remindersPushEnabled"
+            defaultChecked={remindersPushOn}
+            disabled={!pushDeviceSubscribed}
+            label="Push"
+            description={!pushDeviceSubscribed ? "Activez d'abord le push ci-dessus" : undefined}
+            onChange={handleRemindersPushToggle}
+          />
+        </div>
+        {(remindersEmailOn || remindersPushOn) && (
           <div className="bg-gold-soft rounded-md p-2.5 mt-2.5">
             <p className="text-[10.5px] text-gold-dark mb-2">
               Quand ? (plusieurs choix possibles)
@@ -257,10 +330,11 @@ export function PreferencesForm({
             />
           </div>
         )}
-        {savedField === "reminders" && (
+        {(savedField === "remindersEmail" || savedField === "remindersPush" || savedField === "reminders") && (
           <span className="text-[10px] text-success block mt-1.5">✓ Enregistré</span>
         )}
       </div>
+
       {isWorshipMember && (
         <div>
           <div className="flex items-center justify-between mb-1.5">

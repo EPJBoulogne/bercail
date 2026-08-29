@@ -2,10 +2,31 @@
 
 import { useState, useTransition } from "react";
 import { updateUserInfo, setAdmin, addUserToDepartment, removeUserFromDepartment, toggleManager } from "./actions";
-import { TogglePills } from "@/components/TogglePills";
-import { ToggleSwitch } from "@/components/ToggleSwitch";
+import { DepartmentPicker } from "@/components/DepartmentPicker";
+import { useCloseOnBack } from "@/lib/useCloseOnBack";
 
-type Department = { id: string; name: string };
+const badgeClasses: Record<string, string> = {
+  accent: "bg-accent/10 text-accent",
+  success: "bg-success/10 text-success",
+  warning: "bg-warning/10 text-warning",
+  danger: "bg-danger/10 text-danger",
+  blue: "bg-blue/10 text-blue",
+  violet: "bg-violet/10 text-violet",
+  teal: "bg-teal/10 text-teal",
+  fuchsia: "bg-fuchsia/10 text-fuchsia",
+};
+const dotClasses: Record<string, string> = {
+  accent: "bg-accent",
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-danger",
+  blue: "bg-blue",
+  violet: "bg-violet",
+  teal: "bg-teal",
+  fuchsia: "bg-fuchsia",
+};
+
+type Department = { id: string; name: string; color: string };
 type Membership = { departmentId: string; isManager: boolean };
 
 export function UserDetailSection({
@@ -36,6 +57,10 @@ export function UserDetailSection({
   const [currentIsAdmin, setCurrentIsAdmin] = useState(isAdmin);
   const [currentMemberships, setCurrentMemberships] = useState(memberships);
   const [confirmingAdminAction, setConfirmingAdminAction] = useState<"promote" | "revoke" | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  useCloseOnBack(confirmingAdminAction !== null, () => setConfirmingAdminAction(null));
+  useCloseOnBack(pickerOpen, () => setPickerOpen(false));
 
   function run(action: (fd: FormData) => Promise<void>, fd: FormData) {
     startTransition(async () => {
@@ -64,30 +89,30 @@ export function UserDetailSection({
   }
 
   function handlePromoteAdmin() {
-  setError(null);
-  startTransition(async () => {
-    try {
-      await setAdmin(userId, true);
-      setCurrentIsAdmin(true);
-      setConfirmingAdminAction(null);
-    } catch (e: any) {
-      setError(e.message ?? "Une erreur est survenue.");
-    }
-  });
-}
+    setError(null);
+    startTransition(async () => {
+      try {
+        await setAdmin(userId, true);
+        setCurrentIsAdmin(true);
+        setConfirmingAdminAction(null);
+      } catch (e: any) {
+        setError(e.message ?? "Une erreur est survenue.");
+      }
+    });
+  }
 
-function handleRevokeAdmin() {
-  setError(null);
-  startTransition(async () => {
-    try {
-      await setAdmin(userId, false);
-      setCurrentIsAdmin(false);
-      setConfirmingAdminAction(null);
-    } catch (e: any) {
-      setError(e.message ?? "Une erreur est survenue.");
-    }
-  });
-}
+  function handleRevokeAdmin() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        await setAdmin(userId, false);
+        setCurrentIsAdmin(false);
+        setConfirmingAdminAction(null);
+      } catch (e: any) {
+        setError(e.message ?? "Une erreur est survenue.");
+      }
+    });
+  }
 
   function handleDepartmentSelectionChange(nextIds: string[]) {
     setError(null);
@@ -127,6 +152,9 @@ function handleRevokeAdmin() {
   }
 
   const selectedDepartmentIds = currentMemberships.map((m) => m.departmentId);
+  const selectedNames = currentMemberships
+    .map((m) => departments.find((d) => d.id === m.departmentId)?.name)
+    .filter(Boolean);
 
   return (
     <div className="max-w-lg">
@@ -242,101 +270,147 @@ function handleRevokeAdmin() {
       {tab === "departements" && (
         <div className="space-y-4">
           <div className="bg-white border border-gray-200 rounded-lg p-4">
-  <p className="text-sm font-semibold mb-1">Administrateur</p>
-  <p className="text-xs text-gray-500 mb-3">
-    Accès complet, indépendamment des départements ci-dessous.
-  </p>
-  {currentIsAdmin ? (
-    <div className="flex items-center justify-between">
-      <span className="text-[11px] bg-accent-soft text-accent rounded-full px-2.5 py-0.5">
-        Administrateur
-      </span>
-      <button
-        onClick={() => setConfirmingAdminAction("revoke")}
-        disabled={pending}
-        className="text-xs text-danger border border-danger rounded-md px-2.5 py-1.5"
-      >
-        Retirer les droits administrateur
-      </button>
-    </div>
-  ) : (
-    <button
-      onClick={() => setConfirmingAdminAction("promote")}
-      disabled={pending}
-      className="text-xs border border-gray-300 rounded-md px-2.5 py-1.5"
-    >
-      Promouvoir administrateur
-    </button>
-  )}
-</div>
+            <p className="text-sm font-semibold mb-1">Administrateur</p>
+            <p className="text-xs text-gray-500 mb-3">
+              Accès complet, indépendamment des départements ci-dessous.
+            </p>
+            {currentIsAdmin ? (
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] bg-accent-soft text-accent rounded-full px-2.5 py-0.5">
+                  Administrateur
+                </span>
+                <button
+                  onClick={() => setConfirmingAdminAction("revoke")}
+                  disabled={pending}
+                  className="text-xs text-danger border border-danger rounded-md px-2.5 py-1.5"
+                >
+                  Retirer les droits administrateur
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setConfirmingAdminAction("promote")}
+                disabled={pending}
+                className="text-xs border border-gray-300 rounded-md px-2.5 py-1.5"
+              >
+                Promouvoir administrateur
+              </button>
+            )}
+          </div>
 
-{confirmingAdminAction && (
-  <div
-    className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
-    onClick={() => !pending && setConfirmingAdminAction(null)}
-  >
-    <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-lg p-5 w-full max-w-sm">
-      <p className="font-display text-base font-semibold mb-1">
-        {confirmingAdminAction === "promote"
-          ? `Promouvoir ${current.name} administrateur ?`
-          : `Retirer les droits administrateur de ${current.name} ?`}
-      </p>
-      <p className="text-sm text-gray-500 mb-4">
-        {confirmingAdminAction === "promote"
-          ? "Cette personne aura un accès complet à toute l'application."
-          : "Son rôle redeviendra membre ou responsable, selon les départements ci-dessous."}
-      </p>
-      <div className="flex justify-end gap-2">
-        <button
-          onClick={() => setConfirmingAdminAction(null)}
-          disabled={pending}
-          className="text-sm border border-gray-300 rounded-md px-3 py-2"
-        >
-          Annuler
-        </button>
-        <button
-          onClick={confirmingAdminAction === "promote" ? handlePromoteAdmin : handleRevokeAdmin}
-          disabled={pending}
-          className="bg-accent text-white text-sm rounded-md px-3 py-2 disabled:opacity-60"
-        >
-          {pending ? "…" : "Confirmer"}
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+          {confirmingAdminAction && (
+            <div
+              className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
+              onClick={() => !pending && setConfirmingAdminAction(null)}
+            >
+              <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-lg p-5 w-full max-w-sm">
+                <p className="font-display text-base font-semibold mb-1">
+                  {confirmingAdminAction === "promote"
+                    ? `Promouvoir ${current.name} administrateur ?`
+                    : `Retirer les droits administrateur de ${current.name} ?`}
+                </p>
+                <p className="text-sm text-gray-500 mb-4">
+                  {confirmingAdminAction === "promote"
+                    ? "Cette personne aura un accès complet à toute l'application."
+                    : "Son rôle redeviendra membre ou responsable, selon les départements ci-dessous."}
+                </p>
+                <div className="flex justify-end gap-2">
+                  <button
+                    onClick={() => setConfirmingAdminAction(null)}
+                    disabled={pending}
+                    className="text-sm border border-gray-300 rounded-md px-3 py-2"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    onClick={confirmingAdminAction === "promote" ? handlePromoteAdmin : handleRevokeAdmin}
+                    disabled={pending}
+                    className="bg-accent text-white text-sm rounded-md px-3 py-2 disabled:opacity-60"
+                  >
+                    {pending ? "…" : "Confirmer"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
-          <div className="bg-white border border-gray-200 rounded-lg p-4">
-            <p className="text-sm font-semibold mb-3">Départements</p>
-            <TogglePills
-              options={departments.map((d) => ({ id: d.id, label: d.name }))}
-              value={selectedDepartmentIds}
-              onChange={handleDepartmentSelectionChange}
-            />
-
-            {currentMemberships.length > 0 && (
-              <div className="mt-4 border border-gray-200 rounded-lg divide-y divide-gray-100">
+                    <div className="bg-white border border-gray-200 rounded-lg p-4">
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-sm font-semibold">Départements</p>
+              <button
+                type="button"
+                onClick={() => setPickerOpen(true)}
+                className="text-xs border border-gray-300 rounded-md px-2.5 py-1.5"
+              >
+                Modifier
+              </button>
+            </div>
+            {currentMemberships.length === 0 ? (
+              <p className="text-sm text-gray-400">Aucun département.</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
                 {currentMemberships.map((m) => {
                   const dept = departments.find((d) => d.id === m.departmentId);
                   if (!dept) return null;
                   return (
-                    <div key={m.departmentId} className="flex items-center justify-between px-3 py-2.5 text-sm">
-                      <span>{dept.name}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] text-gray-500">Responsable</span>
-                        <ToggleSwitch
-                          name={`manager-${m.departmentId}`}
-                          defaultChecked={m.isManager}
-                          label=""
-                          onChange={(checked) => handleManagerToggle(m.departmentId, checked)}
-                        />
-                      </div>
-                    </div>
+                    <span
+                      key={m.departmentId}
+                      className={`text-[11px] rounded-full pl-2 pr-2.5 py-0.5 inline-flex items-center gap-1.5 ${
+                        badgeClasses[dept.color] ?? badgeClasses.accent
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${dotClasses[dept.color] ?? dotClasses.accent}`}
+                      />
+                      {dept.name}
+                      {m.isManager && (
+                        <span
+                          className={`text-white text-[9px] font-semibold rounded-full px-1.5 py-0.5 ml-0.5 ${
+                            dotClasses[dept.color] ?? dotClasses.accent
+                          }`}
+                        >
+                          RESPONSABLE
+                        </span>
+                      )}
+                    </span>
                   );
                 })}
               </div>
             )}
           </div>
+
+          {pickerOpen && (
+            <div
+              className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
+              onClick={() => setPickerOpen(false)}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="bg-white rounded-lg w-full max-w-sm overflow-hidden"
+              >
+                <DepartmentPicker
+                  departments={departments}
+                  selected={new Set(selectedDepartmentIds)}
+                  onToggle={(id) => {
+                    const isSelected = selectedDepartmentIds.includes(id);
+                    handleDepartmentSelectionChange(
+                      isSelected
+                        ? selectedDepartmentIds.filter((x) => x !== id)
+                        : [...selectedDepartmentIds, id]
+                    );
+                  }}
+                  onSelectAll={(all) =>
+                    handleDepartmentSelectionChange(all ? departments.map((d) => d.id) : [])
+                  }
+                  managedIds={
+                    new Set(currentMemberships.filter((m) => m.isManager).map((m) => m.departmentId))
+                  }
+                  onManagerToggle={handleManagerToggle}
+                  onClose={() => setPickerOpen(false)}
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

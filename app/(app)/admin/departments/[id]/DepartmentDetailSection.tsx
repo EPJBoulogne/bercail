@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { updateDepartment, addMember, removeMember, toggleManager, addRole, removeRole } from "./actions";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
+import { OverflowMenu } from "@/components/OverflowMenu";
+import { useCloseOnBack } from "@/lib/useCloseOnBack";
 
 const colorClasses: Record<string, string> = {
   accent: "bg-accent",
@@ -54,6 +56,9 @@ export function DepartmentDetailSection({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
+
+  useCloseOnBack(removingMemberId !== null, () => setRemovingMemberId(null));
+  useCloseOnBack(locationPickerOpen, () => setLocationPickerOpen(false));
 
   const [editingInfo, setEditingInfo] = useState(false);
   const [current, setCurrent] = useState({ name, color, isWorship });
@@ -214,42 +219,36 @@ export function DepartmentDetailSection({
           <h2 className="text-sm font-semibold mb-3">Membres · {members.length}</h2>
           <div className="border border-gray-200 rounded-lg divide-y divide-gray-100 mb-3">
             {members.map((m) => (
-              <div key={m.id} className="flex items-center justify-between px-3 py-2.5 text-sm gap-3">
-                <span className="min-w-0 truncate">{m.name}</span>
-                <div className="flex items-center gap-3 flex-shrink-0">
-                  {canManage ? (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-gray-500">Responsable</span>
-                      <ToggleSwitch
-                        name={`manager-${m.id}`}
-                        defaultChecked={m.isManager}
-                        label=""
-                        onChange={(checked) => {
+              <div key={m.id} className="flex items-center justify-between px-3 py-2.5 text-sm gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="truncate">{m.name}</span>
+                  {m.isManager && (
+                    <span className="text-[9px] bg-accent-soft text-accent rounded-full px-1.5 py-0.5 flex-shrink-0">
+                      Responsable
+                    </span>
+                  )}
+                </div>
+                {canManage && (
+                  <OverflowMenu
+                    items={[
+                      {
+                        label: m.isManager ? "Retirer la responsabilité" : "Rendre responsable",
+                        onClick: () => {
                           const fd = new FormData();
                           fd.set("departmentId", departmentId);
                           fd.set("userId", m.id);
-                          fd.set("isManager", String(checked));
+                          fd.set("isManager", String(!m.isManager));
                           run(toggleManager, fd);
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    m.isManager && (
-                      <span className="text-[10px] bg-gray-100 text-gray-600 rounded-full px-2 py-0.5">
-                        Responsable
-                      </span>
-                    )
-                  )}
-                  {canManage && (
-                    <button
-                      onClick={() => setRemovingMemberId(m.id)}
-                      disabled={pending}
-                      className="text-xs text-danger border border-danger rounded-md px-2 py-1"
-                    >
-                      Retirer
-                    </button>
-                  )}
-                </div>
+                        },
+                      },
+                      {
+                        label: "Retirer du département",
+                        onClick: () => setRemovingMemberId(m.id),
+                        destructive: true,
+                      },
+                    ]}
+                  />
+                )}
               </div>
             ))}
             {members.length === 0 && (

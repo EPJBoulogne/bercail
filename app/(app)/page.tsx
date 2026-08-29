@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { ExpandableEventList } from "./ExpandableEventList";
 import Link from "next/link";
+import { InstallPrompt } from "@/components/InstallPrompt";
 
 const recurrenceLabels: Record<string, string> = {
   weekly: "Toutes les semaines",
@@ -92,6 +93,9 @@ export default async function DashboardPage() {
 
   return (
     <div className="p-6 md:p-8 max-w-xl">
+      <div className="mb-6 max-w-sm">
+        <InstallPrompt />
+      </div>
       <h1 className="font-display text-xl font-semibold mb-1">Tableau de bord</h1>
       <p className="text-sm text-gray-500 mb-6">
         Vos invitations, vos événements confirmés, et ceux ouverts à tous.
