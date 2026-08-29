@@ -9,9 +9,10 @@ export async function updateDepartment(formData: FormData) {
   const name = formData.get("name") as string;
   const color = formData.get("color") as string;
   const isWorship = formData.get("isWorship") === "on";
+  const defaultLocationId = (formData.get("defaultLocationId") as string) || null;
   const { error } = await supabase
     .from("departments")
-    .update({ name, color, is_worship: isWorship })
+    .update({ name, color, is_worship: isWorship, default_location_id: defaultLocationId })
     .eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath(`/admin/departments/${id}`);

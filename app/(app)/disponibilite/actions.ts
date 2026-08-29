@@ -13,13 +13,14 @@ export async function addUnavailability(formData: FormData) {
   const endDate = formData.get("endDate") as string;
   if (!startDate || !endDate) throw new Error("Les deux dates sont requises.");
   if (endDate < startDate) throw new Error("La date de fin doit être après la date de début.");
-  const { error } = await supabase.from("unavailability").insert({
-    user_id: userId,
-    start_date: startDate,
-    end_date: endDate,
-  });
+  const { data, error } = await supabase
+    .from("unavailability")
+    .insert({ user_id: userId, start_date: startDate, end_date: endDate })
+    .select("id, start_date, end_date")
+    .single();
   if (error) throw new Error(error.message);
   revalidatePath("/disponibilite");
+  return data;
 }
 
 export async function deleteUnavailability(id: string) {

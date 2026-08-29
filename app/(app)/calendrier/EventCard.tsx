@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { respondToAssignment, proposeSelf } from "./actions";
+import { MapPinIcon } from "@/components/NavIcons";
 
 export const colorClasses: Record<string, string> = {
   accent: "bg-accent",
@@ -35,6 +36,7 @@ type Assignment = {
 };
 type DepartmentTag = { name: string; color: string };
 type RecurrenceInfo = { remainingCount: number; label: string | null };
+type EventLocation = { name: string };
 
 export function EventCard({
   event,
@@ -47,6 +49,8 @@ export function EventCard({
     date: string;
     departments: DepartmentTag[];
     event_assignments: Assignment[];
+    location: EventLocation | null;
+    showLocation: boolean;
   };
   currentUserId: string;
   recurrenceInfo?: RecurrenceInfo;
@@ -85,6 +89,12 @@ export function EventCard({
           <p className="text-xs text-gray-400 mt-0.5 ml-3.5">
             {event.date} · {confirmedCount} confirmé{confirmedCount > 1 ? "s" : ""}
           </p>
+          {event.showLocation && event.location && (
+            <p className="text-xs text-gray-500 mt-0.5 ml-3.5 flex items-center gap-1">
+              <span className="w-3 h-3 flex-shrink-0"><MapPinIcon /></span>
+              {event.location.name}
+            </p>
+          )}
           {recurrenceInfo && (
             <p className="text-[11px] text-gray-400 mt-0.5 ml-3.5">
               ↻ {recurrenceInfo.label ?? "Récurrent"} · {recurrenceInfo.remainingCount} date

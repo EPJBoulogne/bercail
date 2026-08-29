@@ -1,16 +1,24 @@
 "use client";
 
 import { useState, useTransition, useMemo } from "react";
-import { createEvent } from "@/app/(app)/calendrier/actions";
+import { createEvent, createLocation } from "@/app/(app)/calendrier/actions";
 import { TogglePills } from "@/components/TogglePills";
 import { PersonPicker } from "@/components/PersonPicker";
+import { LocationPicker, PickerLocation } from "@/components/LocationPicker";
 
 type Member = { id: string; name: string };
 type Role = { id: string; title: string };
-type Department = { id: string; name: string; members: Member[]; roles: Role[] };
+type Department = {
+  id: string;
+  name: string;
+  members: Member[];
+  roles: Role[];
+  defaultLocationId?: string | null;
+};
 
 export function CreateEventModal({
   departments,
+  locations = [], 
   defaultDate,
   defaultDepartmentId,
   hideTrigger = false,
@@ -19,6 +27,7 @@ export function CreateEventModal({
   onClosed,
 }: {
   departments: Department[];
+  locations: PickerLocation[];
   defaultDate: string;
   defaultDepartmentId?: string | null;
   hideTrigger?: boolean;
@@ -31,8 +40,11 @@ export function CreateEventModal({
       ? [defaultDepartmentId]
       : [];
 
+  const initialDepartment = departments.find((d) => d.id === defaultDepartmentId);
+  const initialLocationId = initialDepartment?.defaultLocationId ?? null;
+
   const [open, setOpen] = useState(startOpen);
-  const [view, setView] = useState<"form" | "participants">("form");
+  const [view, setView] = useState<"form" | "participants" | "location">("form");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -42,6 +54,8 @@ export function CreateEventModal({
   const [departmentIds, setDepartmentIds] = useState<string[]>(initialDepartmentIds);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [rolesByPerson, setRolesByPerson] = useState<Record<string, string>>({});
+  const [locationId, setLocationId] = useState<string | null>(initialLocationId);
+  const [knownLocations, setKnownLocations] = useState<PickerLocation[]>(locations);
 
   const selectedDepartments = departments.filter((d) => departmentIds.includes(d.id));
 
@@ -56,6 +70,8 @@ export function CreateEventModal({
     for (const d of selectedDepartments) for (const r of d.roles) seen.set(r.id, r);
     return Array.from(seen.values());
   }, [selectedDepartments]);
+
+  const selectedLocation = knownLocations.find((l) => l.id === locationId) ?? null;
 
   function handleDepartmentChange(next: string[]) {
     setDepartmentIds(next);
@@ -72,6 +88,12 @@ export function CreateEventModal({
     });
   }
 
+  async function handleCreateLocation(name: string, address: string, mapLink: string) {
+    const location = await createLocation(name, address, mapLink);
+    setKnownLocations((prev) => [...prev, location]);
+    return location;
+  }
+
   function reset() {
     setView("form");
     setTitle("");
@@ -80,6 +102,7 @@ export function CreateEventModal({
     setDepartmentIds(initialDepartmentIds);
     setChecked(new Set());
     setRolesByPerson({});
+    setLocationId(initialLocationId);
     setError(null);
   }
 
@@ -144,6 +167,14 @@ export function CreateEventModal({
                 onRoleChange={(personId, roleId) =>
                   setRolesByPerson((prev) => ({ ...prev, [personId]: roleId }))
                 }
+                onClose={() => setView("form")}
+              />
+            ) : view === "location" ? (
+              <LocationPicker
+                locations={knownLocations}
+                selectedId={locationId}
+                onSelect={(location) => setLocationId(location?.id ?? null)}
+                onCreate={handleCreateLocation}
                 onClose={() => setView("form")}
               />
             ) : (
@@ -212,6 +243,24 @@ export function CreateEventModal({
 
                   <div>
                     <label className="block text-xs uppercase text-gray-500 mb-1">
+                      Lieu
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setView("location")}
+                      className="w-full flex items-center justify-between rounded-md border border-gray-300 px-3 py-2 text-sm text-left"
+                    >
+                      <span className={selectedLocation ? "" : "text-gray-400"}>
+                        {selectedLocation
+                          ? selectedLocation.name
+                          : "Aucun lieu sélectionné"}
+                      </span>
+                      <span className="text-gray-400 flex-shrink-0">›</span>
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs uppercase text-gray-500 mb-1">
                       Participants
                     </label>
                     <button
@@ -259,6 +308,7 @@ export function CreateEventModal({
                       />
                     ) : null
                   )}
+                  <input type="hidden" name="locationId" value={locationId ?? ""} />
 
                   {error && <p className="text-sm text-danger">{error}</p>}
 

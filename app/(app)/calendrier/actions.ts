@@ -10,6 +10,7 @@ export async function createEvent(formData: FormData) {
   const departmentIds = formData.getAll("departmentIds") as string[];
   const recurrence = formData.get("recurrence") as string;
   const inviteeIds = formData.getAll("inviteeIds") as string[];
+  const locationId = (formData.get("locationId") as string) || null;
   if (!title || !date || departmentIds.length === 0) {
     throw new Error("Champs requis manquants (au moins un département).");
   }
@@ -33,6 +34,7 @@ export async function createEvent(formData: FormData) {
         department_id: departmentIds[0],
         recur_group: recurGroup,
         recurrence: recurrence !== "none" ? recurrence : null,
+        location_id: locationId,
       })
       .select("id")
       .single();
@@ -69,6 +71,23 @@ export async function createEvent(formData: FormData) {
   revalidatePath("/");
 }
 
+export async function createLocation(name: string, address: string, mapLink: string) {
+  const supabase = await createClient();
+  if (!name.trim()) throw new Error("Le nom est requis.");
+  const { data, error } = await supabase
+    .from("locations")
+    .insert({
+      name: name.trim(),
+      address: address.trim() || null,
+      map_link: mapLink.trim() || null,
+    })
+    .select("id, name, address, map_link")
+    .single();
+  if (error) throw new Error(error.message);
+  revalidatePath("/calendrier");
+  return data;
+}
+
 export async function respondToAssignment(formData: FormData) {
   const supabase = await createClient();
   const assignmentId = formData.get("assignmentId") as string;
@@ -81,6 +100,8 @@ export async function respondToAssignment(formData: FormData) {
   revalidatePath("/calendrier");
   revalidatePath("/");
 }
+
+
 
 export async function proposeSelf(formData: FormData) {
   const supabase = await createClient();

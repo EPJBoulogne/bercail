@@ -18,11 +18,23 @@ export default async function EventDetailPage({
   const { data: event } = await supabase
     .from("events")
     .select(
-      "id, title, date, recur_group, event_departments(department_id, departments(id, name, color)), event_assignments(id, user_id, status, role_id, profiles(name))"
+      "id, title, date, recur_group, location_id, locations(id, name, address, map_link), event_departments(department_id, departments(id, name, color)), event_assignments(id, user_id, status, role_id, profiles(name))"
     )
     .eq("id", id)
     .single();
   if (!event) notFound();
+
+  const location = event.locations
+    ? {
+        name: (event.locations as any).name,
+        address: (event.locations as any).address,
+        mapLink:
+          (event.locations as any).map_link ||
+          ((event.locations as any).address
+            ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((event.locations as any).address)}`
+            : null),
+      }
+    : null;
 
   const eventDepartmentIds = (event.event_departments ?? []).map((ed: any) => ed.department_id);
   const departments = (event.event_departments ?? []).map((ed: any) => ed.departments).filter(Boolean);
@@ -97,6 +109,7 @@ export default async function EventDetailPage({
         roles={roles as any}
         members={members as any}
         unavailability={unavailability ?? []}
+        location={location}
       />
 
       {(linkedSetlists ?? []).length > 0 && (

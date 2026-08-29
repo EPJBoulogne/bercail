@@ -2,10 +2,17 @@
 
 import { useState } from "react";
 import { CreateEventModal } from "@/components/CreateEventModal";
+import type { PickerLocation } from "@/components/LocationPicker";
 
 type Member = { id: string; name: string };
 type Role = { id: string; title: string };
-type Department = { id: string; name: string; members: Member[]; roles: Role[] };
+type Department = {
+  id: string;
+  name: string;
+  members: Member[];
+  roles: Role[];
+  defaultLocationId?: string | null;
+};
 
 export function CalendarGrid({
   year,
@@ -17,6 +24,7 @@ export function CalendarGrid({
   otherDates,
   canManage,
   departments,
+  locations,
   defaultDepartmentId,
 }: {
   year: number;
@@ -28,6 +36,7 @@ export function CalendarGrid({
   otherDates: string[];
   canManage: boolean;
   departments: Department[];
+  locations: PickerLocation[];
   defaultDepartmentId?: string | null;
 }) {
   const [createDate, setCreateDate] = useState<string | null>(null);
@@ -105,6 +114,7 @@ export function CalendarGrid({
         <CreateEventModal
           key={createDate}
           departments={departments}
+          locations={locations}
           defaultDate={createDate}
           defaultDepartmentId={defaultDepartmentId}
           hideTrigger

@@ -51,20 +51,52 @@ export default async function CalendrierPage({
   const endDateObj = new Date(year, month, 0);
   const endDate = `${year}-${String(month).padStart(2, "0")}-${String(endDateObj.getDate()).padStart(2, "0")}`;
 
+  const { data: departmentsRaw } = await supabase
+    .from("departments")
+    .select(
+      "id, name, color, default_location_id, department_members(profiles(id, name)), department_roles(id, title)"
+    );
+
+  const departmentsForModal = (departmentsRaw ?? [])
+    .filter((d: any) => me?.system_role === "admin" || myDepartmentIds.has(d.id))
+    .map((d: any) => ({
+      id: d.id,
+      name: d.name,
+      members: (d.department_members ?? []).map((m: any) => m.profiles).filter(Boolean),
+      roles: d.department_roles ?? [],
+      defaultLocationId: d.default_location_id ?? null,
+    }));
+
+  const departmentDefaultLocationById = new Map(
+    (departmentsRaw ?? []).map((d: any) => [d.id, d.default_location_id ?? null])
+  );
+
+  const { data: locationsRaw } = await supabase
+    .from("locations")
+    .select("id, name, address, map_link")
+    .eq("archived", false)
+    .order("name");
+  const locations = locationsRaw ?? [];
+
   const { data: events } = await supabase
     .from("events")
     .select(
-      "id, title, date, event_departments(department_id, departments(id, name, color)), event_assignments(id, user_id, status)"
+      "id, title, date, department_id, location_id, locations(id, name, address, map_link), event_departments(department_id, departments(id, name, color)), event_assignments(id, user_id, status)"
     )
     .gte("date", startDate)
     .lte("date", endDate)
     .order("date");
 
-  const eventsForDisplay = (events ?? []).map((e: any) => ({
-    ...e,
-    departmentIds: (e.event_departments ?? []).map((ed: any) => ed.department_id),
-    departments: (e.event_departments ?? []).map((ed: any) => ed.departments).filter(Boolean),
-  }));
+  const eventsForDisplay = (events ?? []).map((e: any) => {
+    const defaultLocationId = departmentDefaultLocationById.get(e.department_id) ?? null;
+    return {
+      ...e,
+      departmentIds: (e.event_departments ?? []).map((ed: any) => ed.department_id),
+      departments: (e.event_departments ?? []).map((ed: any) => ed.departments).filter(Boolean),
+      location: e.locations ? { name: e.locations.name } : null,
+      showLocation: Boolean(e.location_id) && e.location_id !== defaultLocationId,
+    };
+  });
 
   function matchesFilter(e: any) {
     if (!activeDept) return true;
@@ -73,19 +105,6 @@ export default async function CalendrierPage({
   }
 
   const filteredEvents = eventsForDisplay.filter(matchesFilter);
-
-  const { data: departments } = await supabase
-    .from("departments")
-    .select("id, name, color, department_members(profiles(id, name)), department_roles(id, title)");
-
-  const departmentsForModal = (departments ?? [])
-    .filter((d: any) => me?.system_role === "admin" || myDepartmentIds.has(d.id))
-    .map((d: any) => ({
-      id: d.id,
-      name: d.name,
-      members: (d.department_members ?? []).map((m: any) => m.profiles).filter(Boolean),
-      roles: d.department_roles ?? [],
-    }));
 
   const daysInMonth = endDateObj.getDate();
   let firstWeekday = new Date(year, month - 1, 1).getDay();
@@ -135,6 +154,7 @@ export default async function CalendrierPage({
           {canManage && (
             <CreateEventModal
               departments={departmentsForModal}
+              locations={locations}
               defaultDate={startDate}
               defaultDepartmentId={me?.default_department_id ?? null}
             />
@@ -175,6 +195,7 @@ export default async function CalendrierPage({
           otherDates={otherDates}
           canManage={canManage}
           departments={departmentsForModal}
+          locations={locations}
           defaultDepartmentId={me?.default_department_id ?? null}
         />
 
