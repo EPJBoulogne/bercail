@@ -2,9 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { updateDepartment, addMember, removeMember, toggleManager, addRole, removeRole } from "./actions";
+import { createLocation } from "@/app/(app)/calendrier/actions";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { OverflowMenu } from "@/components/OverflowMenu";
 import { useCloseOnBack } from "@/lib/useCloseOnBack";
+import { LocationPicker, PickerLocation } from "@/components/LocationPicker";
 
 const colorClasses: Record<string, string> = {
   accent: "bg-accent",
@@ -36,6 +38,8 @@ export function DepartmentDetailSection({
   name,
   color,
   isWorship,
+  defaultLocationId,
+  locations,
   members,
   roles,
   allProfiles,
@@ -46,6 +50,8 @@ export function DepartmentDetailSection({
   name: string;
   color: string;
   isWorship: boolean;
+  defaultLocationId: string | null;
+  locations: PickerLocation[];
   members: Member[];
   roles: Role[];
   allProfiles: Profile[];
@@ -56,12 +62,21 @@ export function DepartmentDetailSection({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
-
-  useCloseOnBack(removingMemberId !== null, () => setRemovingMemberId(null));
-  useCloseOnBack(locationPickerOpen, () => setLocationPickerOpen(false));
-
   const [editingInfo, setEditingInfo] = useState(false);
-  const [current, setCurrent] = useState({ name, color, isWorship });
+  const [current, setCurrent] = useState({ name, color, isWorship, defaultLocationId });
+  const [knownLocations, setKnownLocations] = useState<PickerLocation[]>(locations);
+  const [editLocationId, setEditLocationId] = useState<string | null>(defaultLocationId);
+  const [locationPickerOpen, setLocationPickerOpen] = useState(false);
+useCloseOnBack(removingMemberId !== null, () => setRemovingMemberId(null));
+useCloseOnBack(locationPickerOpen, () => setLocationPickerOpen(false));
+
+  const editLocation = knownLocations.find((l) => l.id === editLocationId) ?? null;
+  const currentLocation = knownLocations.find((l) => l.id === current.defaultLocationId) ?? null;
+
+  function startEditing() {
+    setEditLocationId(current.defaultLocationId);
+    setEditingInfo(true);
+  }
 
   function handleInfoSubmit(formData: FormData) {
     setError(null);
@@ -72,12 +87,19 @@ export function DepartmentDetailSection({
           name: formData.get("name") as string,
           color: formData.get("color") as string,
           isWorship: formData.get("isWorship") === "on",
+          defaultLocationId: (formData.get("defaultLocationId") as string) || null,
         });
         setEditingInfo(false);
       } catch (e: any) {
         setError(e.message ?? "Une erreur est survenue.");
       }
     });
+  }
+
+  async function handleCreateLocation(name: string, address: string, mapLink: string) {
+    const location = await createLocation(name, address, mapLink);
+    setKnownLocations((prev) => [...prev, location]);
+    return location;
   }
 
   function run(action: (fd: FormData) => Promise<void>, fd: FormData) {
@@ -134,7 +156,7 @@ export function DepartmentDetailSection({
             <h2 className="text-sm font-semibold">Informations</h2>
             {isAdmin && !editingInfo && (
               <button
-                onClick={() => setEditingInfo(true)}
+                onClick={startEditing}
                 className="bg-accent text-white text-sm rounded-md px-3 py-1.5"
               >
                 Modifier
@@ -158,10 +180,17 @@ export function DepartmentDetailSection({
                 <dt className="text-[10px] uppercase text-gray-400">Répertoire/Listes</dt>
                 <dd className="text-sm">{current.isWorship ? "Débloqué pour ses membres" : "Non"}</dd>
               </div>
+              <div>
+                <dt className="text-[10px] uppercase text-gray-400">Lieu habituel</dt>
+                <dd className="text-sm">
+                  {currentLocation ? currentLocation.name : "Aucun — champ laissé vide à chaque événement"}
+                </dd>
+              </div>
             </dl>
           ) : (
             <form action={handleInfoSubmit} className="space-y-4">
               <input type="hidden" name="id" value={departmentId} />
+              <input type="hidden" name="defaultLocationId" value={editLocationId ?? ""} />
               <div>
                 <label className="block text-xs uppercase text-gray-500 mb-1">
                   Nom <span className="text-danger">*</span>
@@ -186,6 +215,22 @@ export function DepartmentDetailSection({
                     </option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label className="block text-xs uppercase text-gray-500 mb-1">Lieu habituel</label>
+                <button
+                  type="button"
+                  onClick={() => setLocationPickerOpen(true)}
+                  className="w-full flex items-center justify-between rounded-md border border-gray-300 px-3 py-2 text-sm text-left"
+                >
+                  <span className={editLocation ? "" : "text-gray-400"}>
+                    {editLocation ? editLocation.name : "Aucun"}
+                  </span>
+                  <span className="text-gray-400 flex-shrink-0">›</span>
+                </button>
+                <p className="text-[11px] text-gray-400 mt-1">
+                  Pré-rempli automatiquement à la création d'un événement pour ce département.
+                </p>
               </div>
               <ToggleSwitch
                 name="isWorship"
@@ -365,6 +410,26 @@ export function DepartmentDetailSection({
                 {pending ? "…" : "Retirer"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {locationPickerOpen && (
+        <div
+          className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
+          onClick={() => setLocationPickerOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-lg w-full max-w-sm overflow-hidden"
+          >
+            <LocationPicker
+              locations={knownLocations}
+              selectedId={editLocationId}
+              onSelect={(location) => setEditLocationId(location?.id ?? null)}
+              onCreate={handleCreateLocation}
+              onClose={() => setLocationPickerOpen(false)}
+            />
           </div>
         </div>
       )}

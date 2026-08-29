@@ -13,6 +13,8 @@ type DisplayEvent = {
   remainingCount?: number;
   recurrenceLabel?: string | null;
   bucket?: string;
+  location?: { name: string } | null;
+  showLocation?: boolean;
 };
 
 export function ExpandableEventList({
@@ -47,8 +49,8 @@ export function ExpandableEventList({
                 {e.bucket}
               </p>
             )}
-            <EventCard
-              event={e}
+              <EventCard
+              event={{ ...e, location: e.location ?? null, showLocation: e.showLocation ?? false }}
               currentUserId={currentUserId}
               recurrenceInfo={
                 e.isRecurring

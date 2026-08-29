@@ -14,6 +14,7 @@ import { colorClasses, statusLabel, statusClass } from "../EventCard";
 import { TogglePills } from "@/components/TogglePills";
 import { RecurrenceScopeDialog, type RecurrenceScope } from "@/components/RecurrenceScopeDialog";
 import { useCloseOnBack } from "@/lib/useCloseOnBack";
+import { MapPinIcon } from "@/components/NavIcons";
 
 type Assignment = {
   id: string;
@@ -26,6 +27,7 @@ type Role = { id: string; title: string };
 type Member = { id: string; name: string };
 type DepartmentTag = { id: string; name: string; color: string };
 type UnavailabilityRow = { user_id: string; start_date: string; end_date: string };
+type EventLocation = { name: string; address: string | null; mapLink: string | null };
 
 export function EventDetailSection({
   eventId,
@@ -40,6 +42,7 @@ export function EventDetailSection({
   roles,
   members,
   unavailability,
+  location,
 }: {
   eventId: string;
   title: string;
@@ -53,6 +56,7 @@ export function EventDetailSection({
   roles: Role[];
   members: Member[];
   unavailability: UnavailabilityRow[];
+  location: EventLocation | null;
 }) {
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState(false);
@@ -194,6 +198,28 @@ export function EventDetailSection({
       </div>
 
       {error && <p className="text-sm text-danger mb-4">{error}</p>}
+
+      {location && (
+        <div className="bg-white border border-gray-200 rounded-lg p-4 mb-4 flex items-start gap-3">
+          <span className="w-5 h-5 flex-shrink-0 mt-0.5 text-gray-400"><MapPinIcon /></span>
+          <div className="min-w-0">
+            <p className="text-sm font-medium">{location.name}</p>
+            {location.address && (
+              <p className="text-xs text-gray-500 mt-0.5">{location.address}</p>
+            )}
+            {location.mapLink && (
+              <a
+                href={location.mapLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-accent underline mt-1 inline-block"
+              >
+                Itinéraire
+              </a>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="bg-white border border-gray-200 rounded-lg p-4 mb-4">
         <p className="text-xs uppercase text-gray-500 mb-2">Ma participation</p>

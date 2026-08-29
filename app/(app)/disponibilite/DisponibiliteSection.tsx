@@ -60,11 +60,19 @@ export function DisponibiliteSection({
   const [periodStart, setPeriodStart] = useState("");
   const [periodEnd, setPeriodEnd] = useState("");
 
+  
+  const [confirmation, setConfirmation] = useState<string | null>(null);
+  const confirmationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   async function handleAddSubmit(formData: FormData) {
     setError(null);
     setIsSubmitting(true);
     try {
-      await addUnavailability(formData);
+      const inserted = await addUnavailability(formData);
+      setItems((prev) => [...prev, inserted]);
+      setConfirmation(`Période ${inserted.start_date} → ${inserted.end_date} ajoutée.`);
+      if (confirmationTimerRef.current) clearTimeout(confirmationTimerRef.current);
+      confirmationTimerRef.current = setTimeout(() => setConfirmation(null), 3000);
     } catch (e: any) {
       setError(e.message ?? "Une erreur est survenue.");
     } finally {
@@ -175,6 +183,7 @@ export function DisponibiliteSection({
       </div>
 
       {error && <p className="text-sm text-danger mb-3">{error}</p>}
+      {confirmation && <p className="text-sm text-success mb-3">{confirmation}</p>}
 
       {tab === "mine" && (
         <>

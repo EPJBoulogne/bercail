@@ -35,7 +35,7 @@ export default async function DepartmentDetailPage({
 
   const { data: department } = await supabase
     .from("departments")
-    .select("id, name, color, is_worship")
+    .select("id, name, color, is_worship, default_location_id")
     .eq("id", id)
     .single();
   if (!department) notFound();
@@ -63,6 +63,12 @@ export default async function DepartmentDetailPage({
     .select("id, name")
     .eq("status", "active")
     .order("name");
+    
+      const { data: locationsRaw } = await supabase
+    .from("locations")
+    .select("id, name, address, map_link")
+    .eq("archived", false)
+    .order("name");
 
   return (
     <div className="p-6 md:p-8">
@@ -86,11 +92,13 @@ export default async function DepartmentDetailPage({
       ‹ Retour
       </Link>
       <h1 className="font-display text-xl font-semibold mb-6">{department.name}</h1>
-      <DepartmentDetailSection
+       <DepartmentDetailSection
         departmentId={department.id}
         name={department.name}
         color={department.color}
         isWorship={department.is_worship}
+        defaultLocationId={department.default_location_id ?? null}
+        locations={locationsRaw ?? []}
         members={members as any}
         roles={roles}
         allProfiles={allProfiles ?? []}
