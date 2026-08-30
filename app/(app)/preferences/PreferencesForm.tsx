@@ -76,7 +76,7 @@ export function PreferencesForm({
   const [error, setError] = useState<string | null>(null);
   const [savedField, setSavedField] = useState<string | null>(null);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { subscribed: pushDeviceSubscribed } = usePushDeviceStatus();
+  const pushStatus = usePushDeviceStatus();
 
   const [remindersEmailOn, setRemindersEmailOn] = useState(remindersEnabled);
   const [remindersPushOn, setRemindersPushOn] = useState(remindersPushEnabled);
@@ -271,7 +271,7 @@ export function PreferencesForm({
       </p>
 
       <div className="mb-4">
-        <PushToggle />
+        <PushToggle {...pushStatus} />
       </div>
 
       <div className="h-px bg-gray-100 my-3" />
@@ -288,9 +288,9 @@ export function PreferencesForm({
           <ToggleSwitch
             name="notifyOnInvitePush"
             defaultChecked={notifyOnInvitePush}
-            disabled={!pushDeviceSubscribed}
+            disabled={!pushStatus.subscribed}
             label="Push"
-            description={!pushDeviceSubscribed ? "Activez d'abord le push ci-dessus" : undefined}
+            description={!pushStatus.subscribed ? "Activez d'abord le push ci-dessus" : undefined}
             onChange={handleNotifyOnInvitePushChange}
           />
         </div>
@@ -311,9 +311,9 @@ export function PreferencesForm({
           <ToggleSwitch
             name="remindersPushEnabled"
             defaultChecked={remindersPushOn}
-            disabled={!pushDeviceSubscribed}
+            disabled={!pushStatus.subscribed}
             label="Push"
-            description={!pushDeviceSubscribed ? "Activez d'abord le push ci-dessus" : undefined}
+            description={!pushStatus.subscribed ? "Activez d'abord le push ci-dessus" : undefined}
             onChange={handleRemindersPushToggle}
           />
         </div>

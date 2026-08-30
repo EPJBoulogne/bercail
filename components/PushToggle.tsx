@@ -2,7 +2,6 @@
 
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { savePushSubscription, deletePushSubscription, sendTestPush } from "@/app/(app)/preferences/actions";
-import { usePushDeviceStatus } from "@/lib/usePushDeviceStatus";
 import { useState } from "react";
 
 function urlBase64ToUint8Array(base64String: string) {
@@ -16,9 +15,21 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
-export function PushToggle() {
-  const { supported, installed, subscribed, permissionDenied, ready, setSubscribed } =
-    usePushDeviceStatus();
+export function PushToggle({
+  supported,
+  installed,
+  subscribed,
+  permissionDenied,
+  ready,
+  setSubscribed,
+}: {
+  supported: boolean;
+  installed: boolean;
+  subscribed: boolean;
+  permissionDenied: boolean;
+  ready: boolean;
+  setSubscribed: (v: boolean) => void;
+}) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState(permissionDenied);
