@@ -1,16 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
-  const supabase = createClient();
+  const [supabase] = useState(() => createClient());
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sessionState, setSessionState] = useState<"checking" | "ok" | "absent">("checking");
+
+  // Sans session valide, updateUser échouerait après coup avec un message
+  // générique. On le détecte avant que l'utilisateur ne saisisse quoi que ce soit.
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSessionState(data.session ? "ok" : "absent");
+    });
+  }, [supabase]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -48,43 +58,65 @@ export default function ResetPasswordPage() {
           Choisissez votre mot de passe
         </p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs uppercase text-gray-500 mb-1">
-              Nouveau mot de passe
-            </label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs uppercase text-gray-500 mb-1">
-              Confirmer le mot de passe
-            </label>
-            <input
-              type="password"
-              required
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-            />
-          </div>
+        {sessionState === "checking" && (
+          <p className="text-center text-sm text-gray-500">Vérification du lien…</p>
+        )}
 
-          {error && <p className="text-sm text-danger">{error}</p>}
+        {sessionState === "absent" && (
+          <div className="text-center">
+            <p className="text-sm text-danger mb-6">
+              Ce lien n&apos;est plus valable : il a expiré, il a déjà été
+              utilisé, ou il a été ouvert sur un autre appareil que celui
+              où la demande a été faite.
+            </p>
+            <Link
+              href="/forgot-password"
+              className="inline-block w-full bg-accent text-white rounded-md py-2 text-sm font-medium"
+            >
+              Demander un nouveau lien
+            </Link>
+          </div>
+        )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-accent text-white rounded-md py-2 text-sm font-medium disabled:opacity-60"
-          >
-            {loading ? "Enregistrement…" : "Définir le mot de passe"}
-          </button>
-        </form>
+        {sessionState === "ok" && (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs uppercase text-gray-500 mb-1">
+                Nouveau mot de passe
+              </label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs uppercase text-gray-500 mb-1">
+                Confirmer le mot de passe
+              </label>
+              <input
+                type="password"
+                required
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            {error && <p className="text-sm text-danger">{error}</p>}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-accent text-white rounded-md py-2 text-sm font-medium disabled:opacity-60"
+            >
+              {loading ? "Enregistrement…" : "Définir le mot de passe"}
+            </button>
+          </form>
+        )}
       </div>
     </main>
   );

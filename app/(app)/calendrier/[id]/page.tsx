@@ -81,9 +81,21 @@ export default async function EventDetailPage({
     ).values()
   );
 
-  const { data: unavailability } = await supabase
+  // Seules les indisponibilités chevauchant la date de l'événement sont utiles
+  // ici : inutile de rapatrier toute la table pour n'en tester qu'une poignée.
+  const { data: unavailabilityRaw } = await supabase
     .from("unavailability")
-    .select("user_id, start_date, end_date");
+    .select("user_id, start_date, end_date, department_id")
+    .lte("start_date", event.date)
+    .gte("end_date", event.date);
+
+  // Une indisponibilité ciblée sur un département ne compte que si ce
+  // département fait partie de l'événement ; une indisponibilité générale
+  // (department_id à null) compte toujours.
+  const eventDepartmentIdSet = new Set(eventDepartmentIds);
+  const unavailability = (unavailabilityRaw ?? []).filter(
+    (u: any) => u.department_id === null || eventDepartmentIdSet.has(u.department_id)
+  );
 
   const { data: linkedSetlists } = await supabase
     .from("setlists")
@@ -108,7 +120,7 @@ export default async function EventDetailPage({
         canManage={canManage}
         roles={roles as any}
         members={members as any}
-        unavailability={unavailability ?? []}
+        unavailability={unavailability}
         location={location}
       />
 

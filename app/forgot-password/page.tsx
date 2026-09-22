@@ -1,21 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
 export default function ForgotPasswordPage() {
-  const supabase = createClient();
+  const [supabase] = useState(() => createClient());
   const [email, setEmail] = useState("");
   const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [linkError, setLinkError] = useState(false);
+
+  // Lecture directe de l'URL plutôt que useSearchParams : évite d'imposer
+  // une frontière Suspense sur cette page, qui est rendue statiquement.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setLinkError(params.get("error") === "lien_invalide");
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
 
     await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback`,
+      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
     });
 
     setDone(true);
@@ -47,6 +55,14 @@ export default function ForgotPasswordPage() {
         <p className="text-center text-sm text-gray-500 mb-8">
           Mot de passe oublié
         </p>
+
+        {linkError && (
+          <p className="text-sm text-danger mb-6">
+            Ce lien n&apos;est plus valable : il a expiré, il a déjà été
+            utilisé, ou il a été ouvert sur un autre appareil que celui
+            où la demande a été faite. Demandez-en un nouveau ci-dessous.
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
