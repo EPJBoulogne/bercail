@@ -39,8 +39,14 @@ function groupAndBound(events: any[], todayStr: string, horizonStr: string) {
 }
 
 export default async function DashboardPage() {
+  // [PERF] instrumentation temporaire — à retirer après mesure
+  const tStart = Date.now();
+
   const supabase = await createClient();
+  const tClient = Date.now();
+
   const { data: claimsData } = await supabase.auth.getClaims();
+  const tClaims = Date.now();
   if (!claimsData) return null;
   const userId = claimsData.claims.sub as string;
 
@@ -65,6 +71,12 @@ export default async function DashboardPage() {
     )
     .gte("date", today)
     .order("date");
+  const tEvents = Date.now();
+
+  // [PERF] instrumentation temporaire — à retirer après mesure
+  console.log(
+    `[perf] PAGE / | createClient=${tClient - tStart}ms | getClaims=${tClaims - tClient}ms | requete-events=${tEvents - tClaims}ms (${(events ?? []).length} lignes) | total=${tEvents - tStart}ms | START=${tStart} END=${tEvents}`
+  );
 
   const eventsForDisplay = (events ?? []).map((e: any) => ({
     ...e,

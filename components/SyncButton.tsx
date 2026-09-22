@@ -32,7 +32,7 @@ export function SyncButton() {
         disabled={pending}
         className="text-sm border border-gray-300 rounded-md px-3 py-2 disabled:opacity-60"
       >
-        {pending ? "Synchronisation…" : "Synchroniser les chants"}
+        {pending ? "Synchronisation…" : "Mettre à jour la liste"}
       </button>
       {message && <p className="text-sm text-success mt-2">{message}</p>}
       {error && <p className="text-sm text-danger mt-2">{error}</p>}

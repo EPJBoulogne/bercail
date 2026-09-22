@@ -5,6 +5,7 @@ import type { CookieOptions } from '@supabase/ssr';
 // Rafraîchit la session Supabase à chaque navigation, pour que
 // l'utilisateur ne soit pas déconnecté silencieusement en cours de route.
 export async function middleware(request: NextRequest) {
+  const tStart = Date.now();
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -28,7 +29,14 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  await supabase.auth.getUser();
+  const tBeforeClaims = Date.now();
+  await supabase.auth.getClaims();
+  const tEnd = Date.now();
+
+  // [PERF] instrumentation temporaire — à retirer après mesure
+  console.log(
+    `[perf] MIDDLEWARE ${request.nextUrl.pathname} | getClaims=${tEnd - tBeforeClaims}ms | total=${tEnd - tStart}ms | START=${tStart} END=${tEnd}`
+  );
 
   return response;
 }

@@ -19,7 +19,7 @@ export const colorClasses: Record<string, string> = {
 export const statusLabel: Record<string, string> = {
   invited: "Invité",
   accepted: "Accepté",
-  declined: "Refusé",
+  declined: "Indisponible",
   proposed: "Proposé",
 };
 
@@ -131,7 +131,7 @@ export function EventCard({
             onClick={() => respond("declined")}
             className="text-xs border border-gray-300 rounded-md px-2.5 py-1.5 disabled:opacity-60"
           >
-            Refuser
+           Indisponible
           </button>
         </div>
       ) : myAssignment?.status === "proposed" ? (

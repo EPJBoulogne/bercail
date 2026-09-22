@@ -13,9 +13,14 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  
+  // [PERF] instrumentation temporaire — à retirer après mesure
+  const tStart = Date.now();
+
   const supabase = await createClient();
+  const tClient = Date.now();
+
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  const tClaims = Date.now();
   if (claimsError || !claimsData) redirect("/login");
   const userId = claimsData.claims.sub as string;
 
@@ -36,6 +41,7 @@ export default async function AppLayout({
       .eq("is_manager", true)
       .limit(1),
       ]);
+  const tParallel = Date.now();
 
   if (!profile || profile.status !== "active") redirect("/en-attente");
 
@@ -54,6 +60,12 @@ export default async function AppLayout({
       .eq("status", "pending");
     pendingCount = count ?? 0;
   }
+  const tPending = Date.now();
+
+  // [PERF] instrumentation temporaire — à retirer après mesure
+  console.log(
+    `[perf] LAYOUT | createClient=${tClient - tStart}ms | getClaims=${tClaims - tClient}ms | 3-requetes-paralleles=${tParallel - tClaims}ms | pendingCount=${tPending - tParallel}ms | total=${tPending - tStart}ms | START=${tStart} END=${tPending}`
+  );
 
   return (
     <>
