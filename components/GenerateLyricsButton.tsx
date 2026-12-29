@@ -1,6 +1,41 @@
 "use client";
 
 import { useState } from "react";
+import type { jsPDF } from "jspdf";
+import { formatAccidentals } from "@/lib/chordpro";
+
+/**
+ * Écrit un texte pouvant contenir ♯ ou ♭. Les polices standard de jsPDF
+ * n'ont pas ces glyphes : on les trace, plutôt que d'embarquer une police
+ * entière pour deux signes.
+ */
+function drawTextWithAccidentals(doc: jsPDF, text: string, x: number, y: number) {
+  const size = doc.getFontSize();
+  doc.setLineWidth(size * 0.06);
+  for (const part of text.split(/([♯♭])/)) {
+    if (part === "♯") {
+      const w = size * 0.42;
+      doc.line(x + w * 0.35, y + size * 0.08, x + w * 0.35, y - size * 0.72);
+      doc.line(x + w * 0.7, y + size * 0.02, x + w * 0.7, y - size * 0.78);
+      doc.line(x + w * 0.1, y - size * 0.16, x + w * 0.95, y - size * 0.26);
+      doc.line(x + w * 0.1, y - size * 0.44, x + w * 0.95, y - size * 0.54);
+      x += w + size * 0.08;
+    } else if (part === "♭") {
+      const w = size * 0.3;
+      const stemX = x + size * 0.06;
+      doc.line(stemX, y, stemX, y - size * 0.8);
+      doc.lines(
+        [[w * 0.5, -size * 0.22, w * 1.3, -size * 0.02, 0, size * 0.36]],
+        stemX,
+        y - size * 0.36
+      );
+      x += w + size * 0.08;
+    } else if (part) {
+      doc.text(part, x, y);
+      x += doc.getTextWidth(part);
+    }
+  }
+}
 
 type Item = { title: string; key: string; lyrics: string | null };
 
@@ -149,7 +184,8 @@ export function GenerateLyricsButton({
         doc.setFontSize(8);
         doc.setTextColor(100);
         ensureSpace(11);
-        doc.text("Gamme : " + item.key, x, y);
+        doc.setDrawColor(100);
+        drawTextWithAccidentals(doc, "Gamme : " + formatAccidentals(item.key), x, y);
         y += 12;
         doc.setTextColor(0);
         doc.setFont("helvetica", "normal");

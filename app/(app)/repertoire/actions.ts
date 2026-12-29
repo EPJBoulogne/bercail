@@ -4,6 +4,17 @@ import { createClient } from "@/lib/supabase/server";
 import { stripChordPro } from "@/lib/chordpro";
 import { convertPortailTextToChordPro } from "@/lib/portailSync";
 
+/**
+ * Résultat d'une action modifiant un chant.
+ *
+ * Ces actions renvoient un résultat au lieu de lever une erreur : en
+ * production, Next.js remplace le message d'une erreur levée dans une
+ * server action par un texte générique, pour ne pas divulguer de
+ * détails internes. Un `throw new Error("Le titre est requis.")`
+ * n'arrive donc jamais tel quel jusqu'à l'utilisateur.
+ */
+export type SongActionResult = { ok: true } | { ok: false; error: string };
+
 export async function createSong(formData: FormData) {
   const supabase = await createClient();
 
@@ -29,28 +40,107 @@ export async function createSong(formData: FormData) {
   revalidatePath("/repertoire");
 }
 
-export async function updateReferenceUrl(formData: FormData) {
+/**
+ * Modifie un chant créé dans Bercail.
+ *
+ * Réservé aux chants sans portail_ref : ceux qui viennent de portail.yt
+ * ont le portail pour source unique, et une modification locale serait
+ * écrasée dès que la synchronisation saura mettre à jour les chants
+ * existants.
+ */
+export async function updateSong(formData: FormData): Promise<SongActionResult> {
+  const supabase = await createClient();
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData) return { ok: false, error: "Non connecté." };
+
+  const songId = (formData.get("songId") as string) ?? "";
+  const title = (((formData.get("title") as string) ?? "")).trim();
+  const songKey = (((formData.get("songKey") as string) ?? "")).trim() || null;
+  const chords = (((formData.get("chords") as string) ?? "")).trim();
+  const referenceUrl = (((formData.get("referenceUrl") as string) ?? "")).trim() || null;
+
+  if (!songId) return { ok: false, error: "Chant introuvable." };
+  if (!title) return { ok: false, error: "Le titre est requis." };
+
+  const { data: song, error: readError } = await supabase
+    .from("songs")
+    .select("portail_ref")
+    .eq("id", songId)
+    .single();
+  if (readError || !song) return { ok: false, error: "Chant introuvable." };
+  if (song.portail_ref !== null) {
+    return {
+      ok: false,
+      error: "Ce chant vient de portail.yt : il se modifie sur le portail.",
+    };
+  }
+
+  const { data: updated, error } = await supabase
+    .from("songs")
+    .update({
+      title,
+      song_key: songKey,
+      chords: chords || null,
+      // Les paroles sont la version des accords débarrassée des balises.
+      // Elles servent à la recherche et aux PDF : si on ne les recalcule
+      // pas ici, elles divergent du contenu réel dès la première édition.
+      lyrics: stripChordPro(chords).trim() || null,
+      reference_url: referenceUrl,
+    })
+    .eq("id", songId)
+    .select("id");
+
+  if (error) return { ok: false, error: error.message };
+  if (!updated || updated.length === 0) {
+    return { ok: false, error: "Modification refusée : droits insuffisants." };
+  }
+
+  revalidatePath("/repertoire");
+  return { ok: true };
+}
+
+export async function updateReferenceUrl(formData: FormData): Promise<SongActionResult> {
   const supabase = await createClient();
   const songId = formData.get("songId") as string;
   const referenceUrl = (formData.get("referenceUrl") as string) || null;
-  const { error } = await supabase
+
+  const { data: updated, error } = await supabase
     .from("songs")
     .update({ reference_url: referenceUrl })
-    .eq("id", songId);
-  if (error) throw new Error(error.message);
+    .eq("id", songId)
+    .select("id");
+
+  if (error) return { ok: false, error: error.message };
+  // Un UPDATE refusé par RLS ne lève aucune erreur : Postgres modifie
+  // zéro ligne et répond que tout s'est bien passé. Sans ce contrôle,
+  // l'interface affiche un succès alors que rien n'a été enregistré.
+  if (!updated || updated.length === 0) {
+    return { ok: false, error: "Modification refusée : droits insuffisants." };
+  }
+
   revalidatePath("/repertoire");
+  return { ok: true };
 }
 
-export async function updateNashvilleRoot(formData: FormData) {
+export async function updateNashvilleRoot(formData: FormData): Promise<SongActionResult> {
   const supabase = await createClient();
   const songId = formData.get("songId") as string;
   const nashvilleRoot = (formData.get("nashvilleRoot") as string) || null;
-  const { error } = await supabase
+
+  const { data: updated, error } = await supabase
     .from("songs")
     .update({ nashville_root: nashvilleRoot })
-    .eq("id", songId);
-  if (error) throw new Error(error.message);
+    .eq("id", songId)
+    .select("id");
+
+  if (error) return { ok: false, error: error.message };
+  if (!updated || updated.length === 0) {
+    return { ok: false, error: "Modification refusée : droits insuffisants." };
+  }
+
   revalidatePath("/repertoire");
+  return { ok: true };
 }
 
 type PortailSong = {

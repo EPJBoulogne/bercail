@@ -13,7 +13,9 @@ const NOTE_TO_SEMITONE: Record<string, number> = {
 const SEMITONE_TO_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 export function parseChord(raw: string): ParsedChord | null {
-  const trimmed = raw.trim();
+  // Un accord saisi avec les vrais symboles (B♭, F♯) est ramené aux formes
+  // ASCII, seules connues de NOTE_TO_SEMITONE.
+  const trimmed = raw.trim().replace(/♯/g, "#").replace(/♭/g, "b");
   if (!trimmed) return null;
 
   const [chordPart, bassPart] = trimmed.split("/");
@@ -196,4 +198,25 @@ export function extractOrderedChords(text: string): ParsedChord[] {
   return matches
     .map((m) => parseChord(m.slice(1, -1)))
     .filter((c): c is ParsedChord => c !== null);
+}
+/**
+ * Liste les accords d'un texte ChordPro que parseChord ne sait pas lire,
+ * sans doublon et dans l'ordre d'apparition.
+ *
+ * Ces accords ne sont ni transposés en Nashville ni comptés dans la
+ * détection de tonalité : ils s'affichent tels quels. L'information
+ * existait déjà (parseChord renvoie null), elle n'était simplement
+ * jamais remontée à l'utilisateur.
+ */
+export function findUnknownChords(text: string): string[] {
+  const matches = text.match(/\[([^\]]+)\]/g) || [];
+  const unknown: string[] = [];
+  for (const m of matches) {
+    const raw = m.slice(1, -1).trim();
+    if (!raw) continue;
+    if (parseChord(raw) === null && !unknown.includes(raw)) {
+      unknown.push(raw);
+    }
+  }
+  return unknown;
 }

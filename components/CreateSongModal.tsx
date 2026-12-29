@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { createSong } from "@/app/(app)/repertoire/actions";
 import { ChordProView } from "@/components/ChordProView";
+import { formatAccidentals } from "@/lib/chordpro";
+import { findUnknownChords } from "@/lib/nashville";
 import { useCloseOnBack } from "@/lib/useCloseOnBack";
 
 const keys = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -13,6 +15,8 @@ export function CreateSongModal() {
   const [chords, setChords] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  const unknownChords = findUnknownChords(chords);
 
   function handleSubmit(formData: FormData) {
     setError(null);
@@ -72,7 +76,7 @@ export function CreateSongModal() {
                   <option value="">Gamme (optionnel)</option>
                   {keys.map((k) => (
                     <option key={k} value={k}>
-                      {k}
+                      {formatAccidentals(k)}
                     </option>
                   ))}
                 </select>
@@ -93,6 +97,16 @@ export function CreateSongModal() {
                   placeholder="[G]Ta grâce me [D]suffit"
                   className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm min-h-[110px] font-mono"
                 />
+                {unknownChords.length > 0 && (
+                  <p className="text-[11px] text-warning mt-1.5">
+                    ⚠ {unknownChords.length} accord
+                    {unknownChords.length > 1 ? "s" : ""} non reconnu
+                    {unknownChords.length > 1 ? "s" : ""} :{" "}
+                    <span className="font-mono">{unknownChords.join(", ")}</span>.
+                    {" "}Ils s&apos;afficheront tels quels et ne seront pas transposés
+                    en Nashville.
+                  </p>
+                )}
                 <p className="text-[11px] text-gray-400 mt-1">
                   Les accords entre crochets sont optionnels — vous pouvez aussi ne
                   taper que les paroles.
@@ -100,7 +114,7 @@ export function CreateSongModal() {
                 {chords.trim() && (
                   <div className="mt-2 bg-gray-50 rounded-md p-3 overflow-x-auto">
                     <p className="text-[10px] uppercase text-gray-400 mb-1">Aperçu</p>
-                    <ChordProView text={chords} />
+                    <ChordProView text={chords} unknownChords={unknownChords} />
                   </div>
                 )}
               </div>

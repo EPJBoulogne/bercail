@@ -19,6 +19,11 @@ export default async function RepertoirePage() {
       .order("title"),
   ]);
   const canSync = me?.system_role === "admin";
+  // La policy RLS autorise la modification aux responsables et aux
+  // admins. Cette page n'étant visible que par les membres Louange,
+  // le rôle suffit ici pour décider de l'affichage — la policy reste
+  // le vrai verrou côté base.
+  const canEdit = me?.system_role === "admin" || me?.system_role === "dept_manager";
 
   return (
     <div className="p-6 md:p-8">
@@ -30,6 +35,7 @@ export default async function RepertoirePage() {
       <SongList
         songs={songs ?? []}
         preferredMode={(me?.nashville_display_mode as "chords" | "nashville") ?? "chords"}
+        canEdit={canEdit}
         actions={
           <>
             <CreateSongModal />

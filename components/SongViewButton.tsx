@@ -2,9 +2,16 @@
 
 import { useState, useTransition, useEffect, useRef } from "react";
 import { ChordProView } from "@/components/ChordProView";
-import { updateReferenceUrl, updateNashvilleRoot, updateNashvilleDisplayMode } from "@/app/(app)/repertoire/actions";
+import { formatAccidentals } from "@/lib/chordpro";
+import {
+  updateReferenceUrl,
+  updateNashvilleRoot,
+  updateNashvilleDisplayMode,
+  updateSong,
+} from "@/app/(app)/repertoire/actions";
 import { MusicIcon, PlayIcon, PauseIcon } from "@/components/NavIcons";
-import { resolveKey, extractOrderedChords } from "@/lib/nashville";
+import { OverflowMenu } from "@/components/OverflowMenu";
+import { resolveKey, extractOrderedChords, findUnknownChords } from "@/lib/nashville";
 import { useCloseOnBack } from "@/lib/useCloseOnBack";
 
 function extractYoutubeId(url: string): string | null {
@@ -36,19 +43,23 @@ function loadYouTubeApi(): Promise<void> {
 export function SongViewButton({
   songId,
   title,
+  songKey,
   chords,
   referenceUrl,
   portailRef,
   nashvilleRoot,
   preferredMode,
+  canEdit = false,
 }: {
   songId: string;
   title: string;
+  songKey?: string | null;
   chords: string | null;
   referenceUrl: string | null;
   portailRef?: number | null;
   nashvilleRoot?: string | null;
   preferredMode?: "chords" | "nashville";
+  canEdit?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   useCloseOnBack(open, () => setOpen(false));
@@ -63,6 +74,20 @@ export function SongViewButton({
   const [editingKey, setEditingKey] = useState(false);
   const [savedRoot, setSavedRoot] = useState(nashvilleRoot ?? null);
 
+  // Copies locales du chant, mises à jour après un enregistrement réussi
+  // pour que la modale reflète la modification sans attendre un
+  // rafraîchissement serveur — même principe que currentLink.
+  const [currentTitle, setCurrentTitle] = useState(title);
+  const [currentKey, setCurrentKey] = useState(songKey ?? null);
+  const [currentChords, setCurrentChords] = useState(chords ?? "");
+
+  const [editMode, setEditMode] = useState(false);
+  const [formTitle, setFormTitle] = useState("");
+  const [formKey, setFormKey] = useState("");
+  const [formChords, setFormChords] = useState("");
+  const [formLink, setFormLink] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
 
@@ -70,9 +95,10 @@ export function SongViewButton({
   const portailUrl = portailRef
     ? "https://portail.yt/accords/songs_detail.php?ref=" + portailRef
     : null;
+  const isEditable = canEdit && !portailRef;
 
   useEffect(() => {
-    if (!open || !videoId) return;
+    if (!open || !videoId || editMode) return;
     let cancelled = false;
 
     loadYouTubeApi().then(() => {
@@ -96,12 +122,14 @@ export function SongViewButton({
       }
       setIsPlaying(false);
     };
-  }, [open, videoId]);
+  }, [open, videoId, editMode]);
 
-  const orderedChords = chords ? extractOrderedChords(chords) : [];
+  const orderedChords = currentChords ? extractOrderedChords(currentChords) : [];
   const detectedKey = orderedChords.length > 0 ? resolveKey(orderedChords) : null;
   const effectiveKey = savedRoot ?? detectedKey?.key ?? null;
   const hasNashvilleData = orderedChords.length > 0;
+  const unknownChords = currentChords ? findUnknownChords(currentChords) : [];
+  const formUnknownChords = editMode ? findUnknownChords(formChords) : [];
 
   if (!chords) return null;
 
@@ -114,25 +142,79 @@ export function SongViewButton({
     }
   }
 
+  function closeModal() {
+    setOpen(false);
+    setEditMode(false);
+    setActionError(null);
+  }
+
+  function startEditing() {
+    setFormTitle(currentTitle);
+    setFormKey(currentKey ?? "");
+    setFormChords(currentChords);
+    setFormLink(currentLink ?? "");
+    setActionError(null);
+    setEditingLink(false);
+    setEditingKey(false);
+    setEditMode(true);
+  }
+
+  function saveSong() {
+    setActionError(null);
+    const formData = new FormData();
+    formData.set("songId", songId);
+    formData.set("title", formTitle);
+    formData.set("songKey", formKey);
+    formData.set("chords", formChords);
+    formData.set("referenceUrl", formLink);
+    startTransition(async () => {
+      const result = await updateSong(formData);
+      if (!result.ok) {
+        setActionError(result.error);
+        return;
+      }
+      setCurrentTitle(formTitle.trim());
+      setCurrentKey(formKey.trim() || null);
+      setCurrentChords(formChords.trim());
+      setCurrentLink(formLink.trim() || null);
+      setLinkValue(formLink.trim());
+      setEditMode(false);
+    });
+  }
+
   function saveLink() {
+    setActionError(null);
     const formData = new FormData();
     formData.set("songId", songId);
     formData.set("referenceUrl", linkValue.trim());
     startTransition(async () => {
-      await updateReferenceUrl(formData);
+      const result = await updateReferenceUrl(formData);
+      if (!result.ok) {
+        setActionError(result.error);
+        return;
+      }
       setCurrentLink(linkValue.trim() || null);
       setEditingLink(false);
     });
   }
 
   function handleKeyCorrection(newKey: string) {
+    const previous = savedRoot;
     setSavedRoot(newKey);
     setEditingKey(false);
+    setActionError(null);
     const formData = new FormData();
     formData.set("songId", songId);
     formData.set("nashvilleRoot", newKey);
     startTransition(async () => {
-      await updateNashvilleRoot(formData);
+      const result = await updateNashvilleRoot(formData);
+      if (!result.ok) {
+        // L'affichage avait déjà basculé sur la nouvelle tonalité :
+        // on revient en arrière plutôt que de laisser croire que la
+        // correction est enregistrée.
+        setSavedRoot(previous);
+        setActionError(result.error);
+      }
     });
   }
 
@@ -256,8 +338,8 @@ export function SongViewButton({
     <>
       <button
         onClick={() => setOpen(true)}
-        aria-label={"Ouvrir " + title}
-        title={"Ouvrir " + title}
+        aria-label={"Ouvrir " + currentTitle}
+        title={"Ouvrir " + currentTitle}
         className="w-8 h-8 flex items-center justify-center rounded-md bg-accent-soft text-accent flex-shrink-0"
       >
         <span className="w-4 h-4 inline-block">
@@ -267,99 +349,229 @@ export function SongViewButton({
       {open && (
         <div
           className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
-          onClick={() => setOpen(false)}
+          // En édition, un clic à côté ne ferme pas : il ferait perdre
+          // la saisie en cours sans avertissement.
+          onClick={() => !editMode && closeModal()}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             className="bg-white rounded-lg w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-gray-100 flex-shrink-0">
-              <h2 className="font-display text-lg font-semibold truncate">{title}</h2>
-              {portailUrl && (
-                <a
-                  href={portailUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Voir sur portail.yt"
-                  title="Voir sur portail.yt"
-                  className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 text-xs flex-shrink-0"
-                >
-                  ↗
-                </a>
+            {/* relative z-20 : le menu ⋯ est en z-10, comme la barre
+                sticky du lien juste en dessous. À égalité, c'est le
+                dernier élément du document qui passe devant, donc le
+                menu se retrouvait masqué. L'en-tête prend un niveau
+                au-dessus du corps pour que son menu reste visible. */}
+            <div className="relative z-20 flex items-center justify-between gap-2 px-5 py-4 border-b border-gray-100 flex-shrink-0">
+              <h2 className="font-display text-lg font-semibold truncate">
+                {editMode ? "Modifier le chant" : currentTitle}
+              </h2>
+              {!editMode && (
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  {portailUrl && (
+                    <a
+                      href={portailUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Voir sur portail.yt"
+                      title="Voir sur portail.yt"
+                      className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 text-xs"
+                    >
+                      ↗
+                    </a>
+                  )}
+                  {isEditable && (
+                    <OverflowMenu
+                      items={[{ label: "Modifier le chant", onClick: startEditing }]}
+                    />
+                  )}
+                </div>
               )}
             </div>
 
-            <div className="overflow-y-auto flex-1">
-              <div className={expanded ? "" : "sticky top-0 z-10 bg-white border-b border-gray-100"}>
-                {renderReferenceSlot()}
-              </div>
-              <div className="bg-gray-50 mx-5 my-4 rounded-md p-3 overflow-x-auto">
-                {hasNashvilleData && (
-                  <>
-                    {displayMode === "nashville" && !savedRoot && detectedKey && !detectedKey.confident && (
-                      <p className="text-[11px] text-warning mb-2">
-                        ⚠ Tonalité incertaine — vérifiez et corrigez si besoin
-                        {detectedKey.alternatives.length > 0 && ` (aussi possible : ${detectedKey.alternatives.join(", ")})`}
+            {editMode ? (
+              <>
+                <div className="overflow-y-auto flex-1 px-5 py-4 flex flex-col gap-3">
+                  <div>
+                    <label className="block text-xs uppercase text-gray-500 mb-1">
+                      Titre <span className="text-danger">*</span>
+                    </label>
+                    <input
+                      autoFocus
+                      value={formTitle}
+                      onChange={(e) => setFormTitle(e.target.value)}
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+
+                  <div className="flex gap-3">
+                    <div className="w-28">
+                      <label className="block text-xs uppercase text-gray-500 mb-1">
+                        Tonalité
+                      </label>
+                      <input
+                        value={formKey}
+                        onChange={(e) => setFormKey(e.target.value)}
+                        placeholder="G"
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <label className="block text-xs uppercase text-gray-500 mb-1">
+                        Lien de référence
+                      </label>
+                      <input
+                        value={formLink}
+                        onChange={(e) => setFormLink(e.target.value)}
+                        placeholder="https://youtube.com/watch?v=…"
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex-1 flex flex-col min-h-0">
+                    <label className="block text-xs uppercase text-gray-500 mb-1">
+                      Accords et paroles
+                    </label>
+                    <textarea
+                      value={formChords}
+                      onChange={(e) => setFormChords(e.target.value)}
+                      rows={12}
+                      spellCheck={false}
+                      className="w-full flex-1 rounded-md border border-gray-300 px-3 py-2 text-xs font-mono leading-relaxed"
+                    />
+                    {formUnknownChords.length > 0 && (
+                      <p className="text-[11px] text-warning mt-1.5">
+                        ⚠ {formUnknownChords.length} accord
+                        {formUnknownChords.length > 1 ? "s" : ""} non reconnu
+                        {formUnknownChords.length > 1 ? "s" : ""} :{" "}
+                        <span className="font-mono">{formUnknownChords.join(", ")}</span>.
+                        {" "}Ils s&apos;afficheront tels quels et ne seront pas transposés
+                        en Nashville.
                       </p>
                     )}
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="text-[11px] text-accent flex items-center gap-1">
-                        {displayMode === "nashville" && effectiveKey && (
-                          <>
-                            {editingKey ? (
-                              <select
-                                autoFocus
-                                defaultValue={effectiveKey}
-                                onChange={(e) => handleKeyCorrection(e.target.value)}
-                                onBlur={() => setEditingKey(false)}
-                                className="text-[11px] border border-gray-300 rounded px-1 py-0.5"
-                              >
-                                {["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"].map((k) => (
-                                  <option key={k} value={k}>{k} majeur</option>
-                                ))}
-                              </select>
-                            ) : (
+                    <p className="text-[11px] text-gray-400 mt-1">
+                      Format ChordPro : l&apos;accord entre crochets juste avant la
+                      syllabe qu&apos;il accompagne, par exemple [G]Jésus est [C]Seigneur.
+                    </p>
+                  </div>
+
+                  {actionError && <p className="text-sm text-danger">{actionError}</p>}
+                </div>
+
+                <div className="flex gap-2 px-5 py-3 border-t border-gray-100 flex-shrink-0">
+                  <button
+                    onClick={saveSong}
+                    disabled={pending}
+                    className="bg-accent text-white text-sm rounded-md px-3 py-2 disabled:opacity-60"
+                  >
+                    {pending ? "Enregistrement…" : "Enregistrer"}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setEditMode(false);
+                      setActionError(null);
+                    }}
+                    disabled={pending}
+                    className="text-sm border border-gray-300 rounded-md px-3 py-2 disabled:opacity-60"
+                  >
+                    Annuler
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="overflow-y-auto flex-1">
+                  <div className={expanded ? "" : "sticky top-0 z-10 bg-white border-b border-gray-100"}>
+                    {renderReferenceSlot()}
+                  </div>
+                  {actionError && (
+                    <p className="text-sm text-danger px-5 pt-2">{actionError}</p>
+                  )}
+                  <div className="bg-gray-50 mx-5 my-4 rounded-md p-3 overflow-x-auto">
+                    {hasNashvilleData && (
+                      <>
+                        {displayMode === "nashville" && unknownChords.length > 0 && (
+                          <p className="text-[11px] text-warning mb-2">
+                            ⚠ {unknownChords.length} accord
+                            {unknownChords.length > 1 ? "s" : ""} non transposé
+                            {unknownChords.length > 1 ? "s" : ""} :{" "}
+                            <span className="font-mono">{unknownChords.join(", ")}</span>
+                          </p>
+                        )}
+                        {displayMode === "nashville" && !savedRoot && detectedKey && !detectedKey.confident && (
+                          <p className="text-[11px] text-warning mb-2">
+                            ⚠ Tonalité incertaine — vérifiez et corrigez si besoin
+                            {detectedKey.alternatives.length > 0 && ` (aussi possible : ${detectedKey.alternatives.map(formatAccidentals).join(", ")})`}
+                          </p>
+                        )}
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="text-[11px] text-accent flex items-center gap-1">
+                            {displayMode === "nashville" && effectiveKey && (
                               <>
-                                <span>{effectiveKey} majeur</span>
-                                <button onClick={() => setEditingKey(true)} className="underline">✎</button>
+                                {editingKey ? (
+                                  <select
+                                    autoFocus
+                                    defaultValue={effectiveKey}
+                                    onChange={(e) => handleKeyCorrection(e.target.value)}
+                                    onBlur={() => setEditingKey(false)}
+                                    className="text-[11px] border border-gray-300 rounded px-1 py-0.5"
+                                  >
+                                    {["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"].map((k) => (
+                                      <option key={k} value={k}>{formatAccidentals(k)} majeur</option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <>
+                                    <span>{formatAccidentals(effectiveKey)} majeur</span>
+                                    <button onClick={() => setEditingKey(true)} className="underline">✎</button>
+                                  </>
+                                )}
                               </>
                             )}
-                          </>
-                        )}
-                      </div>
-                      <span className="inline-flex border border-gray-300 rounded-md overflow-hidden text-[11px]">
-                        <button
-                          onClick={() => handleModeChange("chords")}
-                          className={`px-2.5 py-1 ${displayMode === "chords" ? "bg-accent text-white" : "text-gray-600"}`}
-                        >
-                          Accords
-                        </button>
-                        <button
-                          onClick={() => handleModeChange("nashville")}
-                          className={`px-2.5 py-1 ${displayMode === "nashville" ? "bg-accent text-white" : "text-gray-600"}`}
-                        >
-                          Nashville
-                        </button>
-                      </span>
-                    </div>
-                  </>
-                )}
-                <ChordProView
-                  text={chords}
-                  mode={hasNashvilleData ? displayMode : "chords"}
-                  keyRoot={effectiveKey ?? undefined}
-                />
-              </div>
-            </div>
+                          </div>
+                          <span className="inline-flex border border-gray-300 rounded-md overflow-hidden text-[11px]">
+                            <button
+                              onClick={() => handleModeChange("chords")}
+                              className={`px-2.5 py-1 ${displayMode === "chords" ? "bg-accent text-white" : "text-gray-600"}`}
+                            >
+                              Accords
+                            </button>
+                            <button
+                              onClick={() => handleModeChange("nashville")}
+                              className={`px-2.5 py-1 ${displayMode === "nashville" ? "bg-accent text-white" : "text-gray-600"}`}
+                            >
+                              Nashville
+                            </button>
+                          </span>
+                        </div>
+                      </>
+                    )}
+                    <ChordProView
+                      text={currentChords}
+                      mode={hasNashvilleData ? displayMode : "chords"}
+                      keyRoot={effectiveKey ?? undefined}
+                      unknownChords={unknownChords}
+                    />
+                  </div>
+                  {portailRef && (
+                    <p className="text-[11px] text-gray-400 px-5 pb-4">
+                      Synchronisé depuis portail.yt — les paroles et les accords se
+                      modifient sur le portail.
+                    </p>
+                  )}
+                </div>
 
-            <div className="flex justify-end px-5 py-3 border-t border-gray-100 flex-shrink-0">
-              <button
-                onClick={() => setOpen(false)}
-                className="bg-accent text-white text-sm rounded-md px-3 py-2"
-              >
-                Fermer
-              </button>
-            </div>
+                <div className="flex justify-end px-5 py-3 border-t border-gray-100 flex-shrink-0">
+                  <button
+                    onClick={closeModal}
+                    className="bg-accent text-white text-sm rounded-md px-3 py-2"
+                  >
+                    Fermer
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import { SongViewButton } from "@/components/SongViewButton";
 import { normalizeSearch } from "@/lib/normalizeSearch";
+import { formatAccidentals } from "@/lib/chordpro";
 
 type Song = {
   id: string;
@@ -15,23 +16,33 @@ type Song = {
   nashville_root: string | null;
 };
 
-function SongRow({ song, preferredMode }: { song: Song; preferredMode: "chords" | "nashville" }) {
+function SongRow({
+  song,
+  preferredMode,
+  canEdit,
+}: {
+  song: Song;
+  preferredMode: "chords" | "nashville";
+  canEdit: boolean;
+}) {
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
         <p className="text-sm line-clamp-2">{song.title}</p>
         {song.song_key && (
-          <p className="text-xs text-gray-400 font-mono mt-0.5">{song.song_key}</p>
+          <p className="text-xs text-gray-400 font-mono mt-0.5">{formatAccidentals(song.song_key)}</p>
         )}
       </div>
       <SongViewButton
         songId={song.id}
         title={song.title}
+        songKey={song.song_key}
         chords={song.chords}
         referenceUrl={song.reference_url}
         portailRef={song.portail_ref}
         nashvilleRoot={song.nashville_root}
         preferredMode={preferredMode}
+        canEdit={canEdit}
       />
     </div>
   );
@@ -41,10 +52,12 @@ export function SongList({
   songs,
   actions,
   preferredMode = "chords",
+  canEdit = false,
 }: {
   songs: Song[];
   actions?: React.ReactNode;
   preferredMode?: "chords" | "nashville";
+  canEdit?: boolean;
 }) {
   const [search, setSearch] = useState("");
 
@@ -91,7 +104,7 @@ export function SongList({
 
       <div className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
         {titleMatches.map((s) => (
-          <SongRow key={s.id} song={s} preferredMode={preferredMode} />
+          <SongRow key={s.id} song={s} preferredMode={preferredMode} canEdit={canEdit} />
         ))}
         {titleMatches.length === 0 && lyricsMatches.length === 0 && (
           <p className="text-sm text-gray-500 px-4 py-3">Aucun chant trouvé.</p>
@@ -105,7 +118,7 @@ export function SongList({
           </p>
           <div className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
             {lyricsMatches.map((s) => (
-              <SongRow key={s.id} song={s} preferredMode={preferredMode} />
+              <SongRow key={s.id} song={s} preferredMode={preferredMode} canEdit={canEdit} />
             ))}
           </div>
         </div>

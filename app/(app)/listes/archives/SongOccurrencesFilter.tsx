@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { normalizeSearch } from "@/lib/normalizeSearch";
+import { formatAccidentals } from "@/lib/chordpro";
 
 type Row = {
   songTitle: string;
@@ -71,7 +72,7 @@ export function SongOccurrencesFilter({
             <option value="">Toutes les gammes</option>
             {keyOptions.map((k) => (
               <option key={k} value={k}>
-                {k}
+                {formatAccidentals(k)}
               </option>
             ))}
           </select>
@@ -119,12 +120,12 @@ export function SongOccurrencesFilter({
                 </span>
                 <span className="hidden md:inline-flex items-center gap-3 flex-shrink-0">
                   <span className="text-[11px] bg-accent-soft text-accent rounded-full px-2 py-0.5">
-                    {r.key}
+                    {formatAccidentals(r.key)}
                   </span>
                   <span className="text-xs text-gray-500 whitespace-nowrap">{meta}</span>
                 </span>
                 <span className="md:hidden flex-shrink-0 w-6 h-6 rounded-md bg-accent-soft text-accent text-[11px] font-semibold flex items-center justify-center">
-                  {r.key}
+                  {formatAccidentals(r.key)}
                 </span>
               </div>
               <p className="md:hidden text-[11px] text-gray-400 mt-1.5 leading-snug">

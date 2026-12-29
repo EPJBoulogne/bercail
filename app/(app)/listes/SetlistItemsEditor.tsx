@@ -3,6 +3,7 @@
 import { useState, useTransition, useRef } from "react";
 import { reorderSetlistItems, updateItemKey, deleteSetlistItem, addSongsToSetlist } from "./actions";
 import { SongViewButton } from "@/components/SongViewButton";
+import { formatAccidentals } from "@/lib/chordpro";
 import { AddSongsToSetlistModal } from "./AddSongsToSetlistModal";
 
 const keys = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -167,7 +168,7 @@ export function SetlistItemsEditor({
             >
               {keys.map((k) => (
                 <option key={k} value={k}>
-                  {k}
+                  {formatAccidentals(k)}
                 </option>
               ))}
             </select>

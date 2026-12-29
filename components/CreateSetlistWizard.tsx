@@ -4,6 +4,7 @@ import { useState, useTransition, useMemo } from "react";
 import { createSetlist } from "@/app/(app)/listes/actions";
 import { normalizeSearch } from "@/lib/normalizeSearch";
 import { useCloseOnBack } from "@/lib/useCloseOnBack";
+import { formatAccidentals } from "@/lib/chordpro";
 
 type Song = { id: string; title: string; song_key: string | null; lyrics: string | null };
 type EventOption = { id: string; title: string; date: string };
@@ -102,7 +103,7 @@ export function CreateSetlistWizard({
         />
         {s.title}
         {s.song_key && (
-          <span className="text-gray-400 font-mono text-xs">— {s.song_key}</span>
+          <span className="text-gray-400 font-mono text-xs">— {formatAccidentals(s.song_key)}</span>
         )}
       </label>
     );
