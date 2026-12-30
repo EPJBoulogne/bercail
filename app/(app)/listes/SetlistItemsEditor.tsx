@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef } from "react";
+import type { ChordDisplayMode } from "@/lib/chordDisplay";
 import { reorderSetlistItems, updateItemKey, deleteSetlistItem, addSongsToSetlist } from "./actions";
 import { SongViewButton } from "@/components/SongViewButton";
 import { formatAccidentals } from "@/lib/chordpro";
@@ -36,7 +37,7 @@ export function SetlistItemsEditor({
   setlistId: string;
   initialItems: Item[];
   allSongs: AllSong[];
-  preferredMode?: "chords" | "nashville";
+  preferredMode?: ChordDisplayMode;
 }) {
   const [items, setItems] = useState(initialItems);
   const [draggedId, setDraggedId] = useState<string | null>(null);

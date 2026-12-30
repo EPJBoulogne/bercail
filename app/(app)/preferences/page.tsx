@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ChordDisplayMode } from "@/lib/chordDisplay";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AccountSection } from "./AccountSection";
@@ -93,7 +94,7 @@ export default async function PreferencesPage({
           departments={myDepartments}
           isManager={profile?.system_role === "dept_manager"}
           isWorshipMember={isWorshipMember}
-          nashvilleDisplayMode={(profile?.nashville_display_mode as "chords" | "nashville") ?? "chords"}
+          nashvilleDisplayMode={(profile?.nashville_display_mode as ChordDisplayMode) ?? "chords"}
           remindersPushEnabled={profile?.reminders_push_enabled ?? false}
           notifyOnInvitePush={profile?.notify_on_invite_push ?? false}
         />

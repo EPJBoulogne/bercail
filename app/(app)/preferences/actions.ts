@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import type { ChordDisplayMode } from "@/lib/chordDisplay";
 import { createClient } from "@/lib/supabase/server";
 import { sendPushToUser } from "@/lib/push";
 
@@ -78,7 +79,7 @@ export async function updateDefaultDepartment(departmentId: string) {
   revalidatePath("/preferences");
 }
 
-export async function updateNashvilleMode(mode: "chords" | "nashville") {
+export async function updateNashvilleMode(mode: ChordDisplayMode) {
   const supabase = await createClient();
 
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();

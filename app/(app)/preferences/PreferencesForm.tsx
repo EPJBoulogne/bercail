@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition, useRef } from "react";
+import { ChordNotationPicker } from "@/components/ChordNotationPicker";
+import type { ChordDisplayMode } from "@/lib/chordDisplay";
 import {
   updateReminders,
   updateRemindersPush,
@@ -69,10 +71,10 @@ export function PreferencesForm({
   departments: Department[];
   isManager: boolean;
   isWorshipMember: boolean;
-  nashvilleDisplayMode: "chords" | "nashville";
+  nashvilleDisplayMode: ChordDisplayMode;
 }) {
   const [, startTransition] = useTransition();
-  const [mode, setMode] = useState<"chords" | "nashville">(nashvilleDisplayMode);
+  const [mode, setMode] = useState<ChordDisplayMode>(nashvilleDisplayMode);
   const [error, setError] = useState<string | null>(null);
   const [savedField, setSavedField] = useState<string | null>(null);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -187,7 +189,7 @@ export function PreferencesForm({
     });
   }
 
-  function handleModeChange(newMode: "chords" | "nashville") {
+  function handleModeChange(newMode: ChordDisplayMode) {
     setMode(newMode);
     setError(null);
     startTransition(async () => {
@@ -345,22 +347,7 @@ export function PreferencesForm({
               <span className="text-[10px] text-success">✓ Enregistré</span>
             )}
           </div>
-          <span className="inline-flex border border-gray-300 rounded-md overflow-hidden text-xs">
-            <button
-              type="button"
-              onClick={() => handleModeChange("chords")}
-              className={`px-3.5 py-1.5 ${mode === "chords" ? "bg-accent text-white" : "text-gray-600"}`}
-            >
-              Accords
-            </button>
-            <button
-              type="button"
-              onClick={() => handleModeChange("nashville")}
-              className={`px-3.5 py-1.5 ${mode === "nashville" ? "bg-accent text-white" : "text-gray-600"}`}
-            >
-              Nashville
-            </button>
-          </span>
+          <ChordNotationPicker value={mode} onChange={handleModeChange} size="md" />
           <p className="text-[11px] text-gray-400 mt-1.5">
             Mode d'ouverture par défaut des fiches de chant.
           </p>

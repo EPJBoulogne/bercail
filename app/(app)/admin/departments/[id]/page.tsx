@@ -35,7 +35,7 @@ export default async function DepartmentDetailPage({
 
   const { data: department } = await supabase
     .from("departments")
-    .select("id, name, color, is_worship, default_location_id")
+    .select("id, name, color, is_worship, shares_assignments, default_location_id")
     .eq("id", id)
     .single();
   if (!department) notFound();
@@ -97,6 +97,7 @@ export default async function DepartmentDetailPage({
         name={department.name}
         color={department.color}
         isWorship={department.is_worship}
+        sharesAssignments={department.shares_assignments ?? false}
         defaultLocationId={department.default_location_id ?? null}
         locations={locationsRaw ?? []}
         members={members as any}

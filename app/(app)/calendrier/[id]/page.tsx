@@ -44,42 +44,94 @@ export default async function EventDetailPage({
     .select("system_role")
     .eq("id", userId)
     .single();
+  const isAdmin = me?.system_role === "admin";
 
+  // is_manager est la source de vérité côté base (cf. is_manager_of) : la simple
+  // appartenance à un département ne donne pas le droit de gérer ses affectations.
   const { data: myMemberships } = await supabase
     .from("department_members")
-    .select("department_id")
+    .select("department_id, is_manager")
     .eq("user_id", userId);
-  const myDepartmentIds = new Set((myMemberships ?? []).map((m) => m.department_id));
+  const myDepartmentIds = new Set((myMemberships ?? []).map((m: any) => m.department_id));
+  const myManagedDepartmentIds = new Set(
+    (myMemberships ?? []).filter((m: any) => m.is_manager).map((m: any) => m.department_id)
+  );
 
   const canManage =
-    me?.system_role === "admin" ||
-    (me?.system_role === "dept_manager" &&
-      eventDepartmentIds.some((id: string) => myDepartmentIds.has(id)));
+    isAdmin || eventDepartmentIds.some((deptId: string) => myManagedDepartmentIds.has(deptId));
 
-    const { data: allDepartmentsRaw } = await supabase
+  const { data: allDepartmentsRaw } = await supabase
     .from("departments")
-    .select("id, name, color");
-    const editableDepartments = (allDepartmentsRaw ?? []).filter(
-    (d: any) => me?.system_role === "admin" || myDepartmentIds.has(d.id)
-    );
+    .select("id, name, color, shares_assignments");
+
+  const editableDepartments = (allDepartmentsRaw ?? []).filter(
+    (d: any) => isAdmin || myDepartmentIds.has(d.id)
+  );
+
+  // Miroir exact de la policy RLS de lecture sur event_assignments : on voit les
+  // affectations si on appartient à un département de l'événement, ou si l'un de
+  // ses départements partage et que l'un des nôtres partage aussi.
+  const sharesById = new Map(
+    (allDepartmentsRaw ?? []).map((d: any) => [d.id, Boolean(d.shares_assignments)])
+  );
+  const eventSharesAssignments = eventDepartmentIds.some((deptId: string) => sharesById.get(deptId));
+  const iShareAssignments = Array.from(myDepartmentIds).some((deptId) => sharesById.get(deptId as string));
+  const canSeeAssignments =
+    isAdmin ||
+    eventDepartmentIds.some((deptId: string) => myDepartmentIds.has(deptId)) ||
+    (eventSharesAssignments && iShareAssignments);
 
   const { data: departmentDetails } = await supabase
     .from("departments")
-    .select("id, department_members(profiles(id, name)), department_roles(id, title)")
+    .select("id, name, department_members(profiles(id, name)), department_roles(id, title, department_id)")
     .in("id", eventDepartmentIds.length ? eventDepartmentIds : ["00000000-0000-0000-0000-000000000000"]);
 
-  const members = Array.from(
-    new Map(
-      (departmentDetails ?? []).flatMap((d: any) =>
-        (d.department_members ?? []).map((m: any) => m.profiles).filter(Boolean)
-      ).map((m: any) => [m.id, m])
-    ).values()
-  );
+  // La liste des membres ne sert qu'au menu « Inviter un membre » du responsable.
+  // Sans cette garde, elle partait dans la charge de la page de tout le monde.
+  const members = canManage
+    ? Array.from(
+        new Map(
+          (departmentDetails ?? []).flatMap((d: any) =>
+            (d.department_members ?? []).map((m: any) => m.profiles).filter(Boolean)
+          ).map((m: any) => [m.id, m])
+        ).values()
+      )
+    : [];
   const roles = Array.from(
     new Map(
       (departmentDetails ?? []).flatMap((d: any) => d.department_roles ?? []).map((r: any) => [r.id, r])
     ).values()
   );
+
+  // `event_assignments` ne dit pas au titre de quel département une personne
+  // sert : on le déduit du croisement entre ses appartenances et les
+  // départements de l'événement. Sert à n'offrir que les rôles pertinents, et
+  // à ne donner la main qu'au responsable concerné.
+  const departmentNames: Record<string, string> = {};
+  const participantDepartments: Record<string, string[]> = {};
+  for (const d of departmentDetails ?? []) {
+    departmentNames[(d as any).id] = (d as any).name;
+    for (const m of (d as any).department_members ?? []) {
+      const memberId = m.profiles?.id;
+      if (!memberId) continue;
+      (participantDepartments[memberId] ??= []).push((d as any).id);
+    }
+  }
+
+  const managedDepartmentIds = eventDepartmentIds.filter((deptId: string) =>
+    myManagedDepartmentIds.has(deptId)
+  );
+
+  const assignments = (event.event_assignments ?? []) as any[];
+  const myAssignment = assignments.find((a: any) => a.user_id === userId) ?? null;
+
+  // Quand la RLS masque les affectations, le client ne peut plus les compter :
+  // la fonction renvoie le nombre de confirmés sans révéler d'identité.
+  let confirmedCount = assignments.filter((a: any) => a.status === "accepted").length;
+  if (!canSeeAssignments) {
+    const { data: counts } = await supabase.rpc("event_confirmed_counts", { event_ids: [id] });
+    confirmedCount = (counts ?? [])[0]?.confirmed ?? 0;
+  }
 
   // Seules les indisponibilités chevauchant la date de l'événement sont utiles
   // ici : inutile de rapatrier toute la table pour n'en tester qu'une poignée.
@@ -115,9 +167,16 @@ export default async function EventDetailPage({
         departments={departments}
         allDepartments={editableDepartments}
         isRecurring={!!event.recur_group}
-        assignments={(event.event_assignments ?? []) as any}
+        assignments={assignments as any}
+        myAssignment={myAssignment as any}
         currentUserId={userId}
+        isAdmin={isAdmin}
         canManage={canManage}
+        managedDepartmentIds={managedDepartmentIds}
+        participantDepartments={participantDepartments}
+        departmentNames={departmentNames}
+        canSeeAssignments={canSeeAssignments}
+        confirmedCount={confirmedCount}
         roles={roles as any}
         members={members as any}
         unavailability={unavailability}

@@ -81,7 +81,7 @@ export default async function CalendrierPage({
   const { data: events } = await supabase
     .from("events")
     .select(
-      "id, title, date, department_id, location_id, locations(id, name, address, map_link), event_departments(department_id, departments(id, name, color)), event_assignments(id, user_id, status)"
+      "id, title, date, department_id, location_id, locations(id, name, address, map_link), event_departments(department_id, departments(id, name, color)), event_assignments(id, user_id, status, role_id, department_roles(title))"
     )
     .gte("date", startDate)
     .lte("date", endDate)
@@ -105,6 +105,18 @@ export default async function CalendrierPage({
   }
 
   const filteredEvents = eventsForDisplay.filter(matchesFilter);
+
+  // La RLS ne renvoie que les affectations qu'on a le droit de lire : compter
+  // le tableau reçu donnerait zéro sur les événements d'un autre département.
+  const confirmedById = new Map<string, number>();
+  if (filteredEvents.length > 0) {
+    const { data: counts } = await supabase.rpc("event_confirmed_counts", {
+      event_ids: filteredEvents.map((e: any) => e.id),
+    });
+    for (const row of counts ?? []) {
+      confirmedById.set((row as any).event_id, (row as any).confirmed);
+    }
+  }
 
   const daysInMonth = endDateObj.getDate();
   let firstWeekday = new Date(year, month - 1, 1).getDay();
@@ -245,7 +257,11 @@ export default async function CalendrierPage({
             const isFirstOfDate = i === 0 || filteredEvents[i - 1].date !== e.date;
             return (
               <div key={e.id} id={isFirstOfDate ? `day-${e.date}` : undefined} className="scroll-mt-4">
-                <EventCard event={e} currentUserId={userId} />
+                <EventCard
+                  event={e}
+                  currentUserId={userId}
+                  confirmedCount={confirmedById.get(e.id) ?? 0}
+                />
               </div>
             );
           })}

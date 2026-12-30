@@ -38,6 +38,7 @@ export function DepartmentDetailSection({
   name,
   color,
   isWorship,
+  sharesAssignments,
   defaultLocationId,
   locations,
   members,
@@ -50,6 +51,7 @@ export function DepartmentDetailSection({
   name: string;
   color: string;
   isWorship: boolean;
+  sharesAssignments: boolean;
   defaultLocationId: string | null;
   locations: PickerLocation[];
   members: Member[];
@@ -63,7 +65,13 @@ export function DepartmentDetailSection({
   const [error, setError] = useState<string | null>(null);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [editingInfo, setEditingInfo] = useState(false);
-  const [current, setCurrent] = useState({ name, color, isWorship, defaultLocationId });
+  const [current, setCurrent] = useState({
+    name,
+    color,
+    isWorship,
+    sharesAssignments,
+    defaultLocationId,
+  });
   const [knownLocations, setKnownLocations] = useState<PickerLocation[]>(locations);
   const [editLocationId, setEditLocationId] = useState<string | null>(defaultLocationId);
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
@@ -87,6 +95,7 @@ useCloseOnBack(locationPickerOpen, () => setLocationPickerOpen(false));
           name: formData.get("name") as string,
           color: formData.get("color") as string,
           isWorship: formData.get("isWorship") === "on",
+          sharesAssignments: formData.get("sharesAssignments") === "on",
           defaultLocationId: (formData.get("defaultLocationId") as string) || null,
         });
         setEditingInfo(false);
@@ -181,6 +190,14 @@ useCloseOnBack(locationPickerOpen, () => setLocationPickerOpen(false));
                 <dd className="text-sm">{current.isWorship ? "Débloqué pour ses membres" : "Non"}</dd>
               </div>
               <div>
+                <dt className="text-[10px] uppercase text-gray-400">Partage des affectations</dt>
+                <dd className="text-sm">
+                  {current.sharesAssignments
+                    ? "Voit les autres départements qui partagent"
+                    : "Cloisonné — ne voit que ses propres affectations"}
+                </dd>
+              </div>
+              <div>
                 <dt className="text-[10px] uppercase text-gray-400">Lieu habituel</dt>
                 <dd className="text-sm">
                   {currentLocation ? currentLocation.name : "Aucun — champ laissé vide à chaque événement"}
@@ -232,6 +249,15 @@ useCloseOnBack(locationPickerOpen, () => setLocationPickerOpen(false));
                   Pré-rempli automatiquement à la création d'un événement pour ce département.
                 </p>
               </div>
+              <ToggleSwitch
+                name="sharesAssignments"
+                defaultChecked={current.sharesAssignments}
+                label="Partage des affectations"
+              />
+              <p className="text-[11px] text-gray-400 -mt-2">
+                Ses membres voient qui sert dans les autres départements qui partagent aussi
+                leurs affectations.
+              </p>
               <ToggleSwitch
                 name="isWorship"
                 defaultChecked={current.isWorship}

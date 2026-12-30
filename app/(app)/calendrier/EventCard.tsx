@@ -33,6 +33,8 @@ type Assignment = {
   id: string;
   user_id: string;
   status: string;
+  role_id?: string | null;
+  department_roles?: { title: string } | null;
 };
 type DepartmentTag = { name: string; color: string };
 type RecurrenceInfo = { remainingCount: number; label: string | null };
@@ -42,6 +44,7 @@ export function EventCard({
   event,
   currentUserId,
   recurrenceInfo,
+  confirmedCount,
 }: {
   event: {
     id: string;
@@ -54,10 +57,23 @@ export function EventCard({
   };
   currentUserId: string;
   recurrenceInfo?: RecurrenceInfo;
+  confirmedCount?: number;
 }) {
   const [pending, startTransition] = useTransition();
   const myAssignment = event.event_assignments.find((a) => a.user_id === currentUserId);
-  const confirmedCount = event.event_assignments.filter((a) => a.status === "accepted").length;
+
+  // Quand la RLS masque les affectations des autres départements, le tableau
+  // reçu est tronqué : le compte faisant autorité vient du serveur.
+  const confirmed =
+    confirmedCount ??
+    event.event_assignments.filter((a) => a.status === "accepted").length;
+
+  // La carte ne sait pas distinguer « rôle non attribué » de « le département
+  // n'en définit aucun » : la ligne n'apparaît donc que si un rôle est posé.
+  const myRoleTitle = myAssignment?.department_roles?.title ?? null;
+  const showMyRole =
+    !!myRoleTitle &&
+    (myAssignment?.status === "accepted" || myAssignment?.status === "invited");
 
   function respond(status: "accepted" | "declined") {
     startTransition(async () => {
@@ -87,7 +103,7 @@ export function EventCard({
             <strong className="text-sm truncate">{event.title}</strong>
           </div>
           <p className="text-xs text-gray-400 mt-0.5 ml-3.5">
-            {event.date} · {confirmedCount} confirmé{confirmedCount > 1 ? "s" : ""}
+            {event.date} · {confirmed} confirmé{confirmed > 1 ? "s" : ""}
           </p>
           {event.showLocation && event.location && (
             <p className="text-xs text-gray-500 mt-0.5 ml-3.5 flex items-center gap-1">
@@ -100,6 +116,12 @@ export function EventCard({
               ↻ {recurrenceInfo.label ?? "Récurrent"} · {recurrenceInfo.remainingCount} date
               {recurrenceInfo.remainingCount > 1 ? "s" : ""} prévue
               {recurrenceInfo.remainingCount > 1 ? "s" : ""}
+            </p>
+          )}
+          {showMyRole && (
+            <p className="text-xs mt-1 ml-3.5 pt-1 border-t border-gray-100 inline-flex items-center gap-1.5">
+              <span className="uppercase text-[10px] tracking-wide text-gray-500">Ton rôle</span>
+              <span className="text-ink font-medium">{myRoleTitle}</span>
             </p>
           )}
         </div>

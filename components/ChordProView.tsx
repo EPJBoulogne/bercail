@@ -1,4 +1,5 @@
-import { parseChordProLine, formatAccidentals, type ChordProToken } from "@/lib/chordpro";
+import { parseChordProLine, type ChordProToken } from "@/lib/chordpro";
+import { formatChord, type ChordDisplayMode } from "@/lib/chordDisplay";
 import { transformChordProToNashville } from "@/lib/nashville";
 
 export function ChordProView({
@@ -8,7 +9,7 @@ export function ChordProView({
   unknownChords,
 }: {
   text: string;
-  mode?: "chords" | "nashville";
+  mode?: ChordDisplayMode;
   keyRoot?: string;
   /**
    * Accords que parseChord ne sait pas lire, signalés visuellement.
@@ -80,7 +81,7 @@ export function ChordProView({
                         }
                         title={isUnknown ? "Accord non reconnu" : undefined}
                       >
-                        {token.chord ? formatAccidentals(token.chord) : "\u00A0"}
+                        {token.chord ? formatChord(token.chord, mode) : "\u00A0"}
                       </span>
                       <span className="block">{token.text || "\u00A0"}</span>
                     </span>

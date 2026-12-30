@@ -39,14 +39,9 @@ function groupAndBound(events: any[], todayStr: string, horizonStr: string) {
 }
 
 export default async function DashboardPage() {
-  // [PERF] instrumentation temporaire — à retirer après mesure
-  const tStart = Date.now();
-
   const supabase = await createClient();
-  const tClient = Date.now();
 
   const { data: claimsData } = await supabase.auth.getClaims();
-  const tClaims = Date.now();
   if (!claimsData) return null;
   const userId = claimsData.claims.sub as string;
 
@@ -67,16 +62,10 @@ export default async function DashboardPage() {
   const { data: events } = await supabase
     .from("events")
     .select(
-      "id, title, date, recur_group, recurrence, event_departments(departments(name, color)), event_assignments(id, user_id, status)"
+      "id, title, date, recur_group, recurrence, event_departments(departments(name, color)), event_assignments(id, user_id, status, role_id, department_roles(title))"
     )
     .gte("date", today)
     .order("date");
-  const tEvents = Date.now();
-
-  // [PERF] instrumentation temporaire — à retirer après mesure
-  console.log(
-    `[perf] PAGE / | createClient=${tClient - tStart}ms | getClaims=${tClaims - tClient}ms | requete-events=${tEvents - tClaims}ms (${(events ?? []).length} lignes) | total=${tEvents - tStart}ms | START=${tStart} END=${tEvents}`
-  );
 
   const eventsForDisplay = (events ?? []).map((e: any) => ({
     ...e,
@@ -101,6 +90,23 @@ export default async function DashboardPage() {
     bucket: e.date <= weekEnd ? "Cette semaine" : "Plus tard",
   }));
 
+  // La RLS ne renvoie que les affectations qu'on a le droit de lire : compter
+  // le tableau reçu donnerait zéro sur les événements d'un autre département.
+  const displayedIds = Array.from(
+    new Set([...invited, ...acceptedGrouped, ...openEvents].map((e: any) => e.id))
+  );
+  const confirmedById = new Map<string, number>();
+  if (displayedIds.length > 0) {
+    const { data: counts } = await supabase.rpc("event_confirmed_counts", {
+      event_ids: displayedIds,
+    });
+    for (const row of counts ?? []) {
+      confirmedById.set((row as any).event_id, (row as any).confirmed);
+    }
+  }
+  const withCount = (list: any[]) =>
+    list.map((e: any) => ({ ...e, confirmedCount: confirmedById.get(e.id) ?? 0 }));
+
   const thisWeekCount = acceptedGrouped.filter((e: any) => e.bucket === "Cette semaine").length;
 
   return (
@@ -122,13 +128,13 @@ export default async function DashboardPage() {
           <p className="text-lg font-bold text-ink">{thisWeekCount}</p>
           <p className="text-[11px] text-gray-400 mt-0.5">cette semaine</p>
         </div>
-       
+
       </div>
 
       <p className="text-sm font-semibold mb-2">En attente de votre réponse</p>
       <div className="mb-8">
         <ExpandableEventList
-          events={invited}
+          events={withCount(invited)}
           currentUserId={userId}
           emptyText="Aucune invitation en attente."
         />
@@ -137,7 +143,7 @@ export default async function DashboardPage() {
       <p className="text-sm font-semibold mb-2">À venir, confirmés</p>
       <div className="mb-8">
         <ExpandableEventList
-          events={acceptedGrouped}
+          events={withCount(acceptedGrouped)}
           currentUserId={userId}
           emptyText="Aucun événement confirmé à venir."
         />
@@ -146,7 +152,7 @@ export default async function DashboardPage() {
       <p className="text-sm font-semibold mb-2">Autres événements — proposez-vous</p>
       <div>
         <ExpandableEventList
-          events={openEvents}
+          events={withCount(openEvents)}
           currentUserId={userId}
           emptyText="Rien de nouveau à proposer."
         />

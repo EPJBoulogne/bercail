@@ -1,4 +1,5 @@
 import { redirect, notFound } from "next/navigation";
+import type { ChordDisplayMode } from "@/lib/chordDisplay";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { SetlistItemsEditor } from "../SetlistItemsEditor";
@@ -96,7 +97,7 @@ export default async function SetlistDetailPage({
         setlistId={setlist.id}
         initialItems={(items ?? []) as any}
         allSongs={allSongs ?? []}
-        preferredMode={(me?.nashville_display_mode as "chords" | "nashville") ?? "chords"}
+        preferredMode={(me?.nashville_display_mode as ChordDisplayMode) ?? "chords"}
       />
 
       <div className="mt-6">

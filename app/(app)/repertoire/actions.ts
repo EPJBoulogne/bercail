@@ -214,6 +214,11 @@ export async function updateNashvilleDisplayMode(formData: FormData) {
   const userId = claimsData.claims.sub as string;
 
   const mode = formData.get("mode") as string;
+  // La contrainte check de la base rejetterait une valeur inconnue par
+  // une erreur Postgres brute : on la refuse ici, lisiblement.
+  if (!["chords", "solfege", "nashville"].includes(mode)) {
+    throw new Error("Mode d'affichage inconnu.");
+  }
   const { error } = await supabase
     .from("profiles")
     .update({ nashville_display_mode: mode })

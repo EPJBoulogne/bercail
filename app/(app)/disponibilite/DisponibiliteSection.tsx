@@ -150,6 +150,11 @@ export function DisponibiliteSection({
     if (periodFilterActive) {
       const overlaps = u.start_date <= periodEnd && u.end_date >= periodStart;
       if (!overlaps) return false;
+    } else if (u.end_date < todayStr) {
+      // Les indisponibilités passées de l'équipe sont masquées, comme le sont
+      // les siennes. Une période explicitement demandée reste prioritaire :
+      // sinon filtrer sur un intervalle passé ne renverrait jamais rien.
+      return false;
     }
     return true;
   });

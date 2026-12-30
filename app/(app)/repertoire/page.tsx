@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import type { ChordDisplayMode } from "@/lib/chordDisplay";
 import { createClient } from "@/lib/supabase/server";
 import { CreateSongModal } from "@/components/CreateSongModal";
 import { SyncButton } from "@/components/SyncButton";
@@ -34,7 +35,7 @@ export default async function RepertoirePage() {
 
       <SongList
         songs={songs ?? []}
-        preferredMode={(me?.nashville_display_mode as "chords" | "nashville") ?? "chords"}
+        preferredMode={(me?.nashville_display_mode as ChordDisplayMode) ?? "chords"}
         canEdit={canEdit}
         actions={
           <>

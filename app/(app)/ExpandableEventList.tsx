@@ -15,6 +15,7 @@ type DisplayEvent = {
   bucket?: string;
   location?: { name: string } | null;
   showLocation?: boolean;
+  confirmedCount?: number;
 };
 
 export function ExpandableEventList({
@@ -52,6 +53,7 @@ export function ExpandableEventList({
               <EventCard
               event={{ ...e, location: e.location ?? null, showLocation: e.showLocation ?? false }}
               currentUserId={currentUserId}
+              confirmedCount={e.confirmedCount}
               recurrenceInfo={
                 e.isRecurring
                   ? { remainingCount: e.remainingCount ?? 0, label: e.recurrenceLabel ?? null }

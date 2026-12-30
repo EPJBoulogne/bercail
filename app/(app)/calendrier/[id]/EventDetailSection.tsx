@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import {
   respondToAssignment,
@@ -23,7 +24,7 @@ type Assignment = {
   role_id: string | null;
   profiles: { name: string } | null;
 };
-type Role = { id: string; title: string };
+type Role = { id: string; title: string; department_id: string };
 type Member = { id: string; name: string };
 type DepartmentTag = { id: string; name: string; color: string };
 type UnavailabilityRow = { user_id: string; start_date: string; end_date: string };
@@ -37,8 +38,15 @@ export function EventDetailSection({
   allDepartments,
   isRecurring,
   assignments,
+  myAssignment,
   currentUserId,
+  isAdmin,
   canManage,
+  managedDepartmentIds,
+  participantDepartments,
+  departmentNames,
+  canSeeAssignments,
+  confirmedCount,
   roles,
   members,
   unavailability,
@@ -51,8 +59,15 @@ export function EventDetailSection({
   allDepartments: DepartmentTag[];
   isRecurring: boolean;
   assignments: Assignment[];
+  myAssignment: Assignment | null;
   currentUserId: string;
+  isAdmin: boolean;
   canManage: boolean;
+  managedDepartmentIds: string[];
+  participantDepartments: Record<string, string[]>;
+  departmentNames: Record<string, string>;
+  canSeeAssignments: boolean;
+  confirmedCount: number;
   roles: Role[];
   members: Member[];
   unavailability: UnavailabilityRow[];
@@ -64,7 +79,7 @@ export function EventDetailSection({
   const [scopeAction, setScopeAction] = useState<"edit" | "delete" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  
+
   useCloseOnBack(editing, () => setEditing(false));
   useCloseOnBack(confirmingDelete, () => setConfirmingDelete(false));
   useCloseOnBack(removingId !== null, () => setRemovingId(null));
@@ -76,9 +91,30 @@ export function EventDetailSection({
     departments.map((d) => d.id)
   );
 
-  const myAssignment = assignments.find((a) => a.user_id === currentUserId);
   const assignedIds = new Set(assignments.map((a) => a.user_id));
   const candidates = members.filter((m) => !assignedIds.has(m.id));
+  const roleTitleById = new Map(roles.map((r) => [r.id, r.title]));
+
+  // Un participant hors de tout département de l'événement — quelqu'un qui
+  // s'est proposé — retombe sur le cadrage par événement, faute de quoi plus
+  // personne hormis l'admin ne pourrait le retirer.
+  function departmentsOf(userId: string) {
+    return participantDepartments[userId] ?? [];
+  }
+  function canManageParticipant(userId: string) {
+    if (isAdmin) return true;
+    if (!canManage) return false;
+    const depts = departmentsOf(userId);
+    if (depts.length === 0) return true;
+    return depts.some((deptId) => managedDepartmentIds.includes(deptId));
+  }
+  // Pas de rattrapage ici, à la différence du retrait : proposer le rôle d'un
+  // département à quelqu'un qui n'en fait pas partie n'a aucun sens. Sans
+  // département commun avec l'événement, aucun rôle n'est offert.
+  function rolesFor(userId: string) {
+    const depts = departmentsOf(userId);
+    return roles.filter((r) => depts.includes(r.department_id));
+  }
 
   function isUnavailable(userId: string) {
     return unavailability.some(
@@ -224,16 +260,28 @@ export function EventDetailSection({
       <div className="bg-white border border-gray-200 rounded-lg p-4 mb-4">
         <p className="text-xs uppercase text-gray-500 mb-2">Ma participation</p>
         {myAssignment?.status === "accepted" || myAssignment?.status === "declined" ? (
-          <span className={`inline-flex text-sm rounded-full px-3 py-1.5 ${statusClass[myAssignment.status]}`}>
-            {statusLabel[myAssignment.status]}
-            <button
-              disabled={pending}
-              onClick={() => respondPersonal(myAssignment.status === "accepted" ? "declined" : "accepted")}
-              className="ml-2 underline disabled:opacity-60"
-            >
-              Modifier
-            </button>
-          </span>
+          <div>
+            <span className={`inline-flex text-sm rounded-full px-3 py-1.5 ${statusClass[myAssignment.status]}`}>
+              {statusLabel[myAssignment.status]}
+              <button
+                disabled={pending}
+                onClick={() => respondPersonal(myAssignment.status === "accepted" ? "declined" : "accepted")}
+                className="ml-2 underline disabled:opacity-60"
+              >
+                Modifier
+              </button>
+            </span>
+            {myAssignment.status === "accepted" && rolesFor(currentUserId).length > 0 && (
+              <p className="text-sm text-gray-500 mt-2">
+                <span className="text-xs uppercase text-gray-500">Ton rôle</span>{" "}
+                {myAssignment.role_id && roleTitleById.get(myAssignment.role_id) ? (
+                  <span className="text-ink font-medium">{roleTitleById.get(myAssignment.role_id)}</span>
+                ) : (
+                  <span className="italic text-gray-400">non précisé</span>
+                )}
+              </p>
+            )}
+          </div>
         ) : myAssignment?.status === "invited" ? (
           <div className="flex gap-2">
             <button
@@ -268,57 +316,107 @@ export function EventDetailSection({
 
       <div className="bg-white border border-gray-200 rounded-lg p-4">
         <p className="text-xs uppercase text-gray-500 mb-2">
-          Participants · {assignments.length}
+          {canSeeAssignments ? `Participants · ${assignments.length}` : "Participants"}
         </p>
-        <div className="divide-y divide-gray-100 mb-3">
-          {assignments.map((a) => (
-            <div key={a.id} className="flex items-center justify-between py-2 text-sm gap-2">
-              <span className="min-w-0 truncate">
-                {a.profiles?.name}
-                {isUnavailable(a.user_id) && (
-                  <span className="text-danger text-xs"> · indisponible</span>
-                )}
-              </span>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                {canManage && roles.length > 0 && (
-                  <select
-                    defaultValue={a.role_id ?? ""}
-                    onChange={(e) => {
-                      const fd = new FormData();
-                      fd.set("assignmentId", a.id);
-                      fd.set("roleId", e.target.value);
-                      run(setAssignmentRole, fd);
-                    }}
-                    className="text-xs border border-gray-300 rounded-md px-1.5 py-1"
-                  >
-                    <option value="">Aucun rôle</option>
-                    {roles.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.title}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <span className={`text-[11px] rounded-full px-2 py-0.5 ${statusClass[a.status] ?? "bg-warning/10 text-warning"}`}>
-                  {statusLabel[a.status]}
-                </span>
-                {canManage && (
-                  <button
-                    onClick={() => setRemovingId(a.id)}
-                    aria-label={`Retirer ${a.profiles?.name}`}
-                    title="Retirer"
-                    className="w-6 h-6 flex items-center justify-center text-gray-300 hover:text-danger flex-shrink-0"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-          {assignments.length === 0 && (
-            <p className="text-xs text-gray-500 py-2">Personne assigné pour l&apos;instant.</p>
-          )}
-        </div>
+
+        {canSeeAssignments ? (
+          <div className="divide-y divide-gray-100 mb-3">
+            {assignments.map((a) => {
+              const isMe = a.user_id === currentUserId;
+              const roleTitle = a.role_id ? roleTitleById.get(a.role_id) ?? null : null;
+              const canManageThis = canManageParticipant(a.user_id);
+              const availableRoles = rolesFor(a.user_id);
+              const roleDepartmentIds = Array.from(
+                new Set(availableRoles.map((r) => r.department_id))
+              );
+              return (
+                <div
+                  key={a.id}
+                  className={`flex items-center justify-between py-2 text-sm gap-2 ${
+                    isMe ? "bg-accent-soft -mx-2 px-2 rounded-md" : ""
+                  }`}
+                >
+                  <span className="min-w-0 truncate">
+                    {isMe ? "Toi" : a.profiles?.name}
+                    {isUnavailable(a.user_id) && (
+                      <span className="text-danger text-xs"> · indisponible</span>
+                    )}
+                  </span>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    {availableRoles.length === 0 ? null : canManageThis ? (
+                      <select
+                        defaultValue={a.role_id ?? ""}
+                        onChange={(e) => {
+                          const fd = new FormData();
+                          fd.set("assignmentId", a.id);
+                          fd.set("roleId", e.target.value);
+                          run(setAssignmentRole, fd);
+                        }}
+                        className="text-xs border border-gray-300 rounded-md px-1.5 py-1"
+                      >
+                        <option value="">Aucun rôle</option>
+                        {roleDepartmentIds.length > 1
+                          ? roleDepartmentIds.map((deptId) => (
+                              <optgroup key={deptId} label={departmentNames[deptId] ?? "Département"}>
+                                {availableRoles
+                                  .filter((r) => r.department_id === deptId)
+                                  .map((r) => (
+                                    <option key={r.id} value={r.id}>
+                                      {r.title}
+                                    </option>
+                                  ))}
+                              </optgroup>
+                            ))
+                          : availableRoles.map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {r.title}
+                              </option>
+                            ))}
+                      </select>
+                    ) : roleTitle ? (
+                      <span className={`text-xs ${isMe ? "text-accent" : "text-gray-500"}`}>
+                        {roleTitle}
+                      </span>
+                    ) : (
+                      <span className="text-xs italic text-gray-400">non précisé</span>
+                    )}
+                    <span className={`text-[11px] rounded-full px-2 py-0.5 ${statusClass[a.status] ?? "bg-warning/10 text-warning"}`}>
+                      {statusLabel[a.status]}
+                    </span>
+                    {canManageThis && (
+                      <button
+                        onClick={() => setRemovingId(a.id)}
+                        aria-label={`Retirer ${a.profiles?.name}`}
+                        title="Retirer"
+                        className="w-6 h-6 flex items-center justify-center text-gray-300 hover:text-danger flex-shrink-0"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {assignments.length === 0 && (
+              <p className="text-xs text-gray-500 py-2">Personne assigné pour l&apos;instant.</p>
+            )}
+          </div>
+        ) : (
+          <p className="text-xs text-gray-500 py-2 mb-3">
+            {confirmedCount > 0
+              ? `${confirmedCount} personne${confirmedCount > 1 ? "s" : ""} de service. Le détail est réservé aux départements concernés.`
+              : "Aucune personne confirmée pour l'instant."}
+          </p>
+        )}
+
+        {canManage && roles.length === 0 && (
+          <p className="text-[11px] text-gray-400 mb-3">
+            Aucun rôle défini pour ce département.{" "}
+            <Link href="/admin" className="underline">
+              Les créer
+            </Link>
+          </p>
+        )}
 
         {canManage && candidates.length > 0 && (
           <select

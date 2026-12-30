@@ -11,6 +11,8 @@ import {
 } from "@/app/(app)/repertoire/actions";
 import { MusicIcon, PlayIcon, PauseIcon } from "@/components/NavIcons";
 import { OverflowMenu } from "@/components/OverflowMenu";
+import { ChordNotationPicker } from "@/components/ChordNotationPicker";
+import type { ChordDisplayMode } from "@/lib/chordDisplay";
 import { resolveKey, extractOrderedChords, findUnknownChords } from "@/lib/nashville";
 import { useCloseOnBack } from "@/lib/useCloseOnBack";
 
@@ -58,7 +60,7 @@ export function SongViewButton({
   referenceUrl: string | null;
   portailRef?: number | null;
   nashvilleRoot?: string | null;
-  preferredMode?: "chords" | "nashville";
+  preferredMode?: ChordDisplayMode;
   canEdit?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -70,7 +72,7 @@ export function SongViewButton({
   const [pending, startTransition] = useTransition();
   const [isPlaying, setIsPlaying] = useState(false);
 
-  const [displayMode, setDisplayMode] = useState<"chords" | "nashville">(preferredMode ?? "chords");
+  const [displayMode, setDisplayMode] = useState<ChordDisplayMode>(preferredMode ?? "chords");
   const [editingKey, setEditingKey] = useState(false);
   const [savedRoot, setSavedRoot] = useState(nashvilleRoot ?? null);
 
@@ -218,7 +220,7 @@ export function SongViewButton({
     });
   }
 
-  function handleModeChange(mode: "chords" | "nashville") {
+  function handleModeChange(mode: ChordDisplayMode) {
     setDisplayMode(mode);
     const formData = new FormData();
     formData.set("mode", mode);
@@ -530,20 +532,7 @@ export function SongViewButton({
                               </>
                             )}
                           </div>
-                          <span className="inline-flex border border-gray-300 rounded-md overflow-hidden text-[11px]">
-                            <button
-                              onClick={() => handleModeChange("chords")}
-                              className={`px-2.5 py-1 ${displayMode === "chords" ? "bg-accent text-white" : "text-gray-600"}`}
-                            >
-                              Accords
-                            </button>
-                            <button
-                              onClick={() => handleModeChange("nashville")}
-                              className={`px-2.5 py-1 ${displayMode === "nashville" ? "bg-accent text-white" : "text-gray-600"}`}
-                            >
-                              Nashville
-                            </button>
-                          </span>
+                          <ChordNotationPicker value={displayMode} onChange={handleModeChange} size="sm" />
                         </div>
                       </>
                     )}

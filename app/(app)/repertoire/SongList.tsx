@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { SongViewButton } from "@/components/SongViewButton";
 import { normalizeSearch } from "@/lib/normalizeSearch";
-import { formatAccidentals } from "@/lib/chordpro";
+import { formatChord, type ChordDisplayMode } from "@/lib/chordDisplay";
 
 type Song = {
   id: string;
@@ -22,7 +22,7 @@ function SongRow({
   canEdit,
 }: {
   song: Song;
-  preferredMode: "chords" | "nashville";
+  preferredMode: ChordDisplayMode;
   canEdit: boolean;
 }) {
   return (
@@ -30,7 +30,7 @@ function SongRow({
       <div className="min-w-0 flex-1">
         <p className="text-sm line-clamp-2">{song.title}</p>
         {song.song_key && (
-          <p className="text-xs text-gray-400 font-mono mt-0.5">{formatAccidentals(song.song_key)}</p>
+          <p className="text-xs text-gray-400 font-mono mt-0.5">{formatChord(song.song_key, preferredMode)}</p>
         )}
       </div>
       <SongViewButton
@@ -56,7 +56,7 @@ export function SongList({
 }: {
   songs: Song[];
   actions?: React.ReactNode;
-  preferredMode?: "chords" | "nashville";
+  preferredMode?: ChordDisplayMode;
   canEdit?: boolean;
 }) {
   const [search, setSearch] = useState("");
